@@ -1,6 +1,6 @@
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import parse_qs
-import secrets, datetime, json, os, urllib.request, time
+import secrets, datetime, json, os
 
 DB_FILE = "db.json"
 
@@ -14,7 +14,7 @@ def load_db():
                     d["date"] = today
                     d["count"] = 0
                 return d
-        except:
+        except Exception:
             pass
     return {"date": today, "count": 0, "keys": list(), "logs": list()}
 
@@ -46,28 +46,22 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/guest":
             self.send(wrap("الزوار", "<div class='card' style='max-width:400px'><span class='badge'>🔑 دخول الزوار</span><h1>أدخل مفتاح الوصول</h1><form method='POST' action='/guest'><input name='k' placeholder='IYED-XXXX-XXXX' required><button class='btn'>دخول</button></form><a href='/' class='btn btn-g'>رجوع</a></div>"))
-        elif self.path.startswith("/real_test"):
-            try:
-                ping_url = "https://" + "1.1.1.1"
-                dl_url = "https://" + "://cloudflare.com" + "__down?bytes=2000000"
-                t0 = time.time()
-                urllib.request.urlopen(ping_url, timeout=5)
-                ping = round((time.time() - t0) * 1000)
-                t1 = time.time()
-                data = urllib.request.urlopen(dl_url, timeout=10).read()
-                mbps = round((len(data) * 8 / (time.time() - t1)) / 1e6, 2)
-                res = json.dumps({"ok": True, "ping": ping, "mbps": mbps})
-            except Exception as e:
-                res = json.dumps({"ok": False, "err": str(e)})
+        elif self.path.startswith("/ping"):
             self.send_response(200)
-            self.send_header("Content-type", "application/json")
+            self.send_header("Cache-Control", "no-store")
             self.end_headers()
-            self.wfile.write(res.encode())
+            self.wfile.write(b"pong")
+        elif self.path.startswith("/dl"):
+            self.send_response(200)
+            self.send_header("Content-Type", "application/octet-stream")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(b"0" * 3145728)
         else:
             self.send(wrap("الدخول", "<div class='card' style='max-width:400px'><span class='badge'>● بوابة الدخول</span><h1>مرحباً بك</h1><form method='POST' action='/'><input name='u' placeholder='اسم المستخدم' required><input type='password' name='p' placeholder='كلمة المرور' required><button class='btn'>دخول كـ Admin</button></form><a href='/guest' class='btn btn-g'>دخول كمستخدم عادي</a></div>"))
 
     def do_POST(self):
-        ip = self.headers.get('CF-Connecting-IP', self.headers.get('X-Forwarded-For', self.client_address[0]))
+        ip = self.headers.get('CF-Connecting-IP', self.headers.get('X-Forwarded-For', self.client_address))
         ua = self.headers.get('User-Agent', 'Unknown')
         d = parse_qs(self.rfile.read(int(self.headers.get('Content-Length', 0))).decode())
         db = load_db()
@@ -103,7 +97,7 @@ class Handler(BaseHTTPRequestHandler):
             k = "".join(d.get("k", list())).strip()
             if k in db["keys"]:
                 log_event(ip, ua, f"دخول بمفتاح {k}", "🟢")
-                b = "<div class='card' style='max-width:420px;text-align:center'><span class='badge'>🌐 فحص الإنترنت الحقيقي</span><h1>قياس سرعة النت والـ Ping</h1><div class='grid'><div class='box'><div>الـ Ping الفعلي</div><div class='val' id='ping'>-- ms</div></div><div class='box'><div>سرعة التحميل</div><div class='val' id='spd'>-- Mbps</div></div></div><div id='st' style='font-size:13px;color:#facc15;margin-bottom:12px'>اضغط لبدء الفحص الحقيقي</div><button onclick='run()' class='btn' id='btn'>بدء الفحص</button><a href='/' class='btn btn-g'>خروج</a></div><script>async function run(){const b=document.getElementById('btn'),s=document.getElementById('st');b.disabled=true;s.innerText='جاري الاتصال بسيرفرات الإنترنت...';try{const r=await fetch('/real_test');const j=await r.json();if(j.ok){document.getElementById('ping').innerText=j.ping+' ms';document.getElementById('spd').innerText=j.mbps+' Mbps';s.innerText='تم القياس الحقيقي بنجاح! ✅'}else{s.innerText='خطأ في الاتصال'}}catch(e){s.innerText='فشل الفحص'}b.disabled=false}</script>"
+                b = "<div class='card' style='max-width:420px;text-align:center'><span class='badge'>🌐 فحص الإنترنت الحقيقي</span><h1>قياس سرعة النت والـ Ping</h1><div class='grid'><div class='box'><div>الـ Ping الفعلي</div><div class='val' id='ping'>-- ms</div></div><div class='box'><div>سرعة التحميل</div><div class='val' id='spd'>-- Mbps</div></div></div><div id='st' style='font-size:13px;color:#facc15;margin-bottom:12px'>اضغط لبدء الفحص الحقيقي</div><button onclick='run()' class='btn' id='btn'>بدء الفحص</button><a href='/' class='btn btn-g'>خروج</a></div><script>async function run(){const b=document.getElementById('btn'),s=document.getElementById('st');b.disabled=true;s.innerText='جاري قياس زمن الاستجابة (Ping)...';try{let p=0;for(let i=0;i<4;i++){let t=performance.now();await fetch('/ping?t='+Date.now());p+=(performance.now()-t)}let avg=Math.round(p/4);document.getElementById('ping').innerText=avg+' ms';s.innerText='جاري قياس سرعة التحميل (3MB)...';let t1=performance.now();const r=await fetch('/dl?t='+Date.now());const bl=await r.blob();let sec=(performance.now()-t1)/1000;let mbps=((bl.size*8/sec)/1000000).toFixed(2);document.getElementById('spd').innerText=mbps+' Mbps';s.innerText=avg<120?'اتصال ممتاز للألعاب! 🟢':'اتصال متوسط 🟡'}catch(e){s.innerText='فشل الفحص، تأكد من الإنترنت'}b.disabled=false}</script>"
                 self.send(wrap("فحص السرعة", b))
             else:
                 log_event(ip, ua, f"مفتاح خاطئ ({k})", "⛔")
@@ -129,3 +123,6 @@ class Handler(BaseHTTPRequestHandler):
 port = int(os.environ.get("PORT", 8080))
 print(f"Server Ready on port {port}")
 HTTPServer(("0.0.0.0", port), Handler).serve_forever()
+
+
+
