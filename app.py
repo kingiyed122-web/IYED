@@ -3,23 +3,31 @@ from urllib.parse import parse_qs
 import secrets, datetime, json, os
 
 DB = "db.json"
+
 def load():
     d = str(datetime.date.today())
     if os.path.exists(DB):
         try:
             x = json.load(open(DB, encoding="utf-8"))
-            if x.get("d") != d: x["d"], x["c"] = d, 0
-            x.setdefault("lb", list()); x.setdefault("k", list()); x.setdefault("l", list())
+            if x.get("d") != d:
+                x["d"], x["c"] = d, 0
+            x.setdefault("lb", list())
+            x.setdefault("k", list())
+            x.setdefault("l", list())
             return x
-        except Exception: pass
+        except Exception:
+            pass
     return {"d": d, "c": 0, "k": list(), "l": list(), "lb": list()}
 
-def save(x): json.dump(x, open(DB, "w", encoding="utf-8"))
+def save(x):
+    json.dump(x, open(DB, "w", encoding="utf-8"))
+
 def log(ip, ua, a, s):
     x = load()
-    dev = next((k for k in ("Android","iPhone","Windows","Linux") if k in ua), "Other")
+    dev = next((k for k in ("Android", "iPhone", "Windows", "Linux") if k in ua), "Other")
     x["l"].insert(0, {"t": datetime.datetime.now().strftime("%H:%M"), "ip": str(ip), "d": dev, "a": a, "s": s})
-    x["l"] = x["l"][:20]; save(x)
+    x["l"] = x["l"][:20]
+    save(x)
 
 CSS = "*{box-sizing:border-box;margin:0;padding:0;font-family:Tahoma,sans-serif}body{background:radial-gradient(circle at top,#1e1b4b,#090d16 70%);color:#f8fafc;min-height:100vh;display:flex;justify-content:center;align-items:center;padding:15px}.c{background:rgba(15,23,42,.9);border:1px solid rgba(56,189,248,.3);border-radius:20px;padding:22px;width:100%;max-width:500px;box-shadow:0 0 35px rgba(56,189,248,.15)}.badge{display:inline-block;background:rgba(56,189,248,.15);color:#38bdf8;border:1px solid rgba(56,189,248,.4);padding:4px 12px;border-radius:20px;font-size:12px;margin-bottom:10px}h1{font-size:21px;color:#38bdf8;margin-bottom:6px}h3{font-size:15px;color:#c084fc;margin:16px 0 8px;border-bottom:1px solid #1e293b;padding-bottom:6px}input{width:100%;padding:11px;border-radius:10px;border:1px solid #334155;background:#090d16;color:#fff;margin:6px 0;outline:none}.b{width:100%;padding:12px;border:none;border-radius:10px;background:linear-gradient(90deg,#0284c7,#7c3aed);color:#fff;font-weight:bold;cursor:pointer;display:block;text-align:center;text-decoration:none;margin-top:8px}.g{background:#1e293b;border:1px solid #334155}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}.box{background:#090d16;padding:12px;border-radius:12px;text-align:center;border:1px solid #1e293b}.v{font-size:20px;font-weight:bold;color:#38bdf8;margin-top:4px}.row{display:flex;justify-content:space-between;align-items:center;background:#090d16;padding:9px 12px;border-radius:10px;margin:6px 0;font-size:12px;border:1px solid #1e293b}.tabs{display:flex;gap:8px;margin-bottom:14px}.tab{flex:1;padding:8px;text-align:center;background:#090d16;border-radius:10px;color:#94a3b8;text-decoration:none;font-size:12px;border:1px solid #1e293b}.tab.act{background:rgba(56,189,248,.15);color:#38bdf8;border-color:#38bdf8;font-weight:bold}"
 JS = "<script>function cp(t,b){navigator.clipboard.writeText(t);b.innerText='✅';setTimeout(()=>b.innerText='نسخ',1200)}</script>"
@@ -33,9 +41,9 @@ class H(BaseHTTPRequestHandler):
         elif self.path == "/login":
             self.send(wrap("الإدارة", "<div class='c'><div class='tabs'><a href='/' class='tab'>⚡ فحص السرعة</a><a href='/vip' class='tab'>💎 VIP</a><a href='/login' class='tab act'>🛡️ الإدارة</a></div><h1>🛡️ دخول المدير</h1><form method='POST' action='/login'><input name='u' placeholder='اسم المستخدم' required><input type='password' name='p' placeholder='كلمة المرور' required><button class='b'>دخول</button></form></div>"))
         elif self.path.startswith("/ping"):
-            self.send_response(200); self.send_header("Cache-Control","no-store"); self.end_headers(); self.wfile.write(b"1")
+            self.send_response(200); self.send_header("Cache-Control", "no-store"); self.end_headers(); self.wfile.write(b"1")
         elif self.path.startswith("/dl"):
-            self.send_response(200); self.send_header("Cache-Control","no-store"); self.end_headers(); self.wfile.write(b"0"*2097152)
+            self.send_response(200); self.send_header("Cache-Control", "no-store"); self.end_headers(); self.wfile.write(b"0" * 2097152)
         else:
             lb_html = "".join([f"<div class='row'><span>🏆 #{i+1} <b>{r['n']}</b></span><span style='color:#4ade80'>{r['dl']} Mbps | {r['p']}ms</span></div>" for i, r in enumerate(x["lb"][:10])]) or "<p style='color:#64748b;font-size:12px;text-align:center'>كن أول من يسجل سرعته في لوحة الشرف!</p>"
             b = f"<div class='c'><div class='tabs'><a href='/' class='tab act'>⚡ فحص السرعة</a><a href='/vip' class='tab'>💎 VIP</a><a href='/login' class='tab'>🛡️ الإدارة</a></div><div style='text-align:center'><span class='badge'>● مختبر الشبكة والألعاب</span><h1>فحص السرعة والـ Ping</h1></div><div class='grid'><div class='box'><div style='font-size:12px;color:#94a3b8'>Ping</div><div class='v' id='p'>-- ms</div></div><div class='box'><div style='font-size:12px;color:#94a3b8'>Jitter</div><div class='v' id='j' style='color:#c084fc'>-- ms</div></div><div class='box'><div style='font-size:12px;color:#94a3b8'>Download</div><div class='v' id='dl' style='color:#4ade80'>-- Mbps</div></div><div class='box'><div style='font-size:12px;color:#94a3b8'>Upload</div><div class='v' id='ul' style='color:#facc15'>-- Mbps</div></div></div><div id='st' style='text-align:center;font-size:13px;color:#38bdf8;margin-bottom:10px'>اضغط لبدء الفحص الشامل</div><button onclick='run()' class='b' id='btn'>🚀 بدء الفحص الآن</button><form method='POST' action='/score' id='sf' style='display:none;margin-top:12px;background:#090d16;padding:12px;border-radius:12px;border:1px solid #38bdf8'><input name='n' placeholder='اكتب اسمك المستعار للوحة الشرف' maxlength='15' required><input type='hidden' name='dl' id='hdl'><input type='hidden' name='p' id='hp'><button class='b'>🏆 حفظ في لوحة الشرف</button></form><h3>🏆 لوحة شرف أسرع اتصال</h3>{lb_html}</div><script>async function run(){{const b=document.getElementById('btn'),s=document.getElementById('st');b.disabled=true;s.innerText='جاري قياس Ping...';let ps=Array();for(let i=0;i<5;i++){{let t=performance.now();await fetch('/ping?t='+Date.now());ps.push(performance.now()-t)}}let avg=Math.round(ps.reduce((a,b)=>a+b)/5),jit=Math.round(Math.max(...ps)-Math.min(...ps));document.getElementById('p').innerText=avg+' ms';document.getElementById('j').innerText=jit+' ms';s.innerText='جاري قياس التحميل...';let t1=performance.now();const r=await fetch('/dl?t='+Date.now()),bl=await r.blob(),sec=(performance.now()-t1)/1000,dl=((bl.size*8/sec)/1e6).toFixed(2);document.getElementById('dl').innerText=dl+' Mbps';s.innerText='جاري قياس الرفع...';let t2=performance.now();await fetch('/ul',{{method:'POST',body:new Uint8Array(524288)}});let ul=((524288*8/((performance.now()-t2)/1000))/1e6).toFixed(2);document.getElementById('ul').innerText=ul+' Mbps';s.innerText=avg<100?'🔥 ممتاز للألعاب التنافسية!':'⚡ جيد للتصفح والألعاب';document.getElementById('hdl').value=dl;document.getElementById('hp').value=avg;document.getElementById('sf').style.display='block';b.disabled=false}}</script>"
@@ -61,8 +69,12 @@ class H(BaseHTTPRequestHandler):
             self.send_response(302); self.send_header("Location", "/"); self.end_headers()
         elif self.path == "/login":
             u, p = "".join(d.get("u", list())), "".join(d.get("p", list()))
-            if u == "admin" and p == "iyed top": log(ip, ua, "دخول مدير", "✅"); self.adm()
-            else: log(ip, ua, f"فشل ({u})", "❌"); self.send(wrap("خطأ", "<div class='c'><p style='color:#f87171'>بيانات خاطئة!</p><a href='/login' class='b'>رجوع</a></div>"))
+            if u == "admin" and p == "iyed top":
+                log(ip, ua, "دخول مدير", "✅")
+                self.adm()
+            else:
+                log(ip, ua, f"فشل ({u})", "❌")
+                self.send(wrap("خطأ", "<div class='c'><p style='color:#f87171'>بيانات خاطئة!</p><a href='/login' class='b'>رجوع</a></div>"))
         elif self.path == "/gen":
             if x["c"] < 100:
                 k = "IYED-" + secrets.token_hex(2).upper() + "-" + secrets.token_hex(2).upper()
@@ -70,7 +82,8 @@ class H(BaseHTTPRequestHandler):
             self.adm()
         elif self.path == "/del":
             k = "".join(d.get("k", list()))
-            if k in x["k"]: x["k"].remove(k); save(x); log(ip, ua, f"حذف {k}", "🗑️")
+            if k in x["k"]:
+                x["k"].remove(k); save(x); log(ip, ua, f"حذف {k}", "🗑️")
             self.adm()
         elif self.path == "/vip":
             k = "".join(d.get("k", list())).strip()
@@ -79,6 +92,22 @@ class H(BaseHTTPRequestHandler):
                 pw = secrets.token_urlsafe(12)
                 self.send(wrap("VIP", f"<div class='c'><h1>💎 عضوية VIP مفعّلة</h1><h3>🔐 مولد كلمات مرور</h3><div class='row'><span>{pw}</span><button onclick=\"cp('{pw}',this)\" style='padding:4px 8px;background:#0ea5e9;border:none;color:#fff;border-radius:4px'>نسخ</button></div><h3>🌐 بيانات اتصالك</h3><div class='row'><span>IP الخاص بك:</span><b>{ip}</b></div><a href='/' class='b g'>رجوع</a></div>"))
             else:
-                log(ip, ua, "VIP خاطئ", "⛔"); self.send(wrap("خطأ", "<div class='c'><p style='color:#f87171'>المفتاح غير صحيح!</p><a href='/vip' class='b'>رجوع</a></div>"))
+                log(ip, ua, "VIP خاطئ", "⛔")
+                self.send(wrap("خطأ", "\x3cdiv class='c'\x3e\x3cp style='color:#f87171'\x3eالمفتاح غير صحيح!\x3c/p\x3e\x3ca href='/vip' class='b'\x3eرجوع\x3c/a\x3e\x3c/div\x3e"))
 
     def adm(self):
+        x = load()
+        ks = "".join([f"\x3cdiv class='row'\x3e\x3cspan\x3e{k}\x3c/span\x3e\x3cdiv\x3e\x3cbutton onclick=\"cp('{k}',this)\" style='padding:4px 8px;background:#0ea5e9;border:none;color:#fff;border-radius:4px'\x3eنسخ\x3c/button\x3e \x3cform method='POST' action='/del' style='display:inline'\x3e\x3cinput type='hidden' name='k' value='{k}'\x3e\x3cbutton style='padding:4px 8px;background:#ef4444;border:none;color:#fff;border-radius:4px'\x3eحذف\x3c/button\x3e\x3c/form\x3e\x3c/div\x3e\x3c/div\x3e" for k in x["k"][:15]])
+        ls = "".join([f"\x3cdiv class='row'\x3e\x3cspan\x3e{l['t']} | {l['ip']} ({l['d']})\x3c/span\x3e\x3cspan\x3e{l['a']} {l['s']}\x3c/span\x3e\x3c/div\x3e" for l in x["l"][:10]])
+        self.send(wrap("الإدارة", f"\x3cdiv class='c'\x3e\x3ch3\x3e🛡️ الإدارة ({x['c']}/100)\x3c/h3\x3e\x3cform method='POST' action='/gen'\x3e\x3cbutton class='b'\x3e+ توليد مفتاح VIP\x3c/button\x3e\x3c/form\x3e\x3ch3\x3e🔑 المفاتيح\x3c/h3\x3e{ks}\x3ch3\x3e📋 السجل\x3c/h3\x3e{ls}\x3ca href='/' class='b g'\x3eخروج\x3c/a\x3e\x3c/div\x3e"))
+
+    def send(self, c):
+        self.send_response(200)
+        self.send_header("Content-type", "text/html;charset=utf-8")
+        self.end_headers()
+        self.wfile.write(c.encode())
+
+    def log_message(self, *a):
+        pass
+
+HTTPServer(("0.0.0.0", int(os.environ.get("PORT", 8080))), H).serve_forever()
