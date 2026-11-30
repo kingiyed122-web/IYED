@@ -1,3 +1,50 @@
+from http.server import HTTPServer, BaseHTTPRequestHandler
+from urllib.parse import parse_qs
+import secrets, datetime, json, os, urllib.request, re
+
+DB = "db.json"
+def load():
+    if os.path.exists(DB):
+        try:
+            x = json.load(open(DB, encoding="utf-8"))
+            x.setdefault("lb", list()); x.setdefault("l", list()); x.setdefault("ban_ip", list()); x.setdefault("ban_dev", list())
+            return x
+        except Exception: pass
+    return {"lb": list(), "l": list(), "ban_ip": list(), "ban_dev": list()}
+
+def save(x): json.dump(x, open(DB, "w", encoding="utf-8"))
+
+def get_dev(ua):
+    if "iPhone" in ua: return "Apple iPhone"
+    if "Windows" in ua: return "Windows PC"
+    m = re.search(r'\(([^)]+)\)', ua)
+    if m and "Android" in ua:
+        p = [i.strip() for i in m.group(1).split(';')]
+        md = p[-1] if len(p) > 2 else ""
+        if md and md != "K": return f"{next((i for i in p if 'Android' in i), 'Android')} ({md})"
+        return "Android (جاري الفحص...)"
+    return "جهاز غير معروف"
+
+def log(ip, dev, a, s):
+    x = load()
+    if x["l"] and x["l"]["ip"] == ip and x["l"]["a"] == a and (dev and "جاري" not in dev):
+        x["l"]["d"] = dev
+    else:
+        x["l"].insert(0, {"t": datetime.datetime.now().strftime("%H:%M"), "ip": ip, "d": dev, "a": a, "s": s})
+    x["l"] = x["l"][:30]; save(x)
+
+def get_geo(ip):
+    try:
+        req = urllib.request.Request(f"http://ip-api.com{ip}?fields=isp,country", headers={"User-Agent": "Mozilla/5.0"})
+        d = json.loads(urllib.request.urlopen(req, timeout=3).read().decode())
+        if d.get("isp"): return f"{d['isp']} ({d.get('country', '')})"
+    except Exception: pass
+    return "شبكة الزائر"
+
+CSS = "*{box-sizing:border-box;margin:0;padding:0;font-family:Tahoma}body{background:radial-gradient(circle at top,#1e1b4b,#090d16 70%);color:#fff;min-height:100vh;display:flex;justify-content:center;align-items:center;padding:15px}.c{background:rgba(15,23,42,.92);border:1px solid #38bdf8;border-radius:18px;padding:20px;width:100%;max-width:500px}input{width:100%;padding:10px;border-radius:8px;border:1px solid #334155;background:#090d16;color:#fff;margin:6px 0}.b{width:100%;padding:11px;border:none;border-radius:8px;background:linear-gradient(90deg,#0284c7,#7c3aed);color:#fff;font-weight:bold;cursor:pointer;display:block;text-align:center;text-decoration:none;margin-top:8px}.g{background:#1e293b;border:1px solid #334155;margin-top:0;margin-bottom:10px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.box{background:#090d16;padding:10px;border-radius:10px;text-align:center;border:1px solid #1e293b}.v{font-size:18px;font-weight:bold;color:#38bdf8}.row{display:flex;justify-content:space-between;align-items:center;background:#090d16;padding:8px 10px;border-radius:8px;margin:5px 0;font-size:12px;border:1px solid #1e293b;gap:6px}.tabs{display:flex;gap:6px;margin-bottom:12px}.tab{flex:1;padding:8px 4px;text-align:center;background:#090d16;border-radius:8px;color:#94a3b8;text-decoration:none;font-size:12px;border:1px solid #1e293b}.act{background:rgba(56,189,248,.15);color:#38bdf8;border-color:#38bdf8;font-weight:bold}.diag{background:#090d16;border:1px solid #38bdf8;border-radius:10px;padding:12px;margin-top:8px;font-size:12px;line-height:1.6}.sm{padding:4px 7px;border:none;color:#fff;border-radius:5px;font-size:11px;cursor:pointer;font-weight:bold}"
+JS = "\x3cscript\x3efunction cp(t,b){navigator.clipboard.writeText(t);b.innerText='✅';setTimeout(()=>b.innerText='نسخ',1200)}async function detectDev(pg){let txt='';if(navigator.userAgentData){try{const u=await navigator.userAgentData.getHighEntropyValues(['model','platformVersion']);let v=u.platformVersion?u.platformVersion.split('.'):'';let m=u.model||'';txt='Android '+(v?v+' ':'')+(m?'('+m+')':'')}catch(e){}}if(txt){if(document.getElementById('dev_lbl'))document.getElementById('dev_lbl').innerText=txt;fetch('/sync_dev',{method:'POST',body:new URLSearchParams({d:txt,p:pg})})}}\x3c/script\x3e"
+wrap = lambda t, b, ex="": f"\x3c!DOCTYPE html\x3e\x3chtml lang='ar' dir='rtl'\x3e\x3chead\x3e\x3cmeta charset='UTF-8'\x3e\x3cmeta name='viewport' content='width=device-width,initial-scale=1'\x3e\x3ctitle\x3e{t}\x3c/title\x3e\x3cstyle\x3e{CSS}\x3c/style\x3e{JS}\x3c/head\x3e\x3cbody {ex}\x3e{b}\x3c/body\x3e\x3c/html\x3e"
+TABS = lambda a: f"\x3cdiv class='tabs'\x3e\x3ca href='/' class='tab {'act' if a==1 else ''}'\x3e⚡ فحص السرعة\x3c/a\x3e\x3ca href='/fix' class='tab {'act' if a==2 else ''}'\x3e🛠️ إصلاح النت\x3c/a\x3e\x3ca href='/login' class='tab {'act' if a==3 else ''}'\x3e🛡️ الإدارة\x3c/a\x3e\x3c/div\x3e"
 class H(BaseHTTPRequestHandler):
     def vip_ip(self):
         f = self.headers.get('X-Forwarded-For', '')
