@@ -39,10 +39,11 @@ CSS = "*{box-sizing:border-box;margin:0;padding:0;font-family:Tahoma}body{backgr
 JS = "\x3cscript\x3efunction cp(t,b){navigator.clipboard.writeText(t);b.innerText='✅';setTimeout(()=>b.innerText='نسخ',1200)}\x3c/script\x3e"
 wrap = lambda t, b, ex="": f"\x3c!DOCTYPE html\x3e\x3chtml lang='ar' dir='rtl'\x3e\x3chead\x3e\x3cmeta charset='UTF-8'\x3e\x3cmeta name='viewport' content='width=device-width,initial-scale=1'\x3e\x3ctitle\x3e{t}\x3c/title\x3e\x3cstyle\x3e{CSS}\x3c/style\x3e{JS}\x3c/head\x3e\x3cbody {ex}\x3e{b}\x3c/body\x3e\x3c/html\x3e"
 TABS = lambda a: f"\x3cdiv class='tabs'\x3e\x3ca href='/' class='tab {'act' if a==1 else ''}'\x3e⚡ السرعة\x3c/a\x3e\x3ca href='/vip' class='tab {'act' if a==2 else ''}'\x3e💎 VIP\x3c/a\x3e\x3ca href='/login' class='tab {'act' if a==3 else ''}'\x3e🛡️ الإدارة\x3c/a\x3e\x3c/div\x3e"
+
 class H(BaseHTTPRequestHandler):
     def vip_ip(self):
         f = self.headers.get('X-Forwarded-For', '')
-        return f.split(',').strip() if f else str(self.client_address)
+        return next(iter(f.split(','))).strip() if f else "Unknown"
 
     def do_GET(self):
         x, ip, dev = load(), self.vip_ip(), get_dev(self.headers.get('User-Agent', ''))
@@ -95,3 +96,4 @@ class H(BaseHTTPRequestHandler):
     def log_message(self, *a): pass
 
 HTTPServer(("0.0.0.0", int(os.environ.get("PORT", 8080))), H).serve_forever()
+
