@@ -5,7 +5,7 @@ import datetime, json, os, time, re, urllib.request, html, secrets
 DB = "db.json"
 TOKEN = secrets.token_hex(24)
 FAILS = {}
-MEM = {"l": list(), "ban_ip": list(), "ban_dev": list(), "maint": False, "news": "", "title": "NETPULSE"}
+MEM = {"l": list(), "alerts": list(), "ban_ip": list(), "ban_dev": list(), "maint": False, "news": "", "title": "NETPULSE", "ou": "admin", "op": "iyed top"}
 CC_MAP = {"TN":"Tunisia","DE":"Germany","FR":"France","US":"USA","GB":"UK","SA":"Saudi Arabia","AE":"UAE","EG":"Egypt","MA":"Morocco","DZ":"Algeria","IT":"Italy","ES":"Spain","CA":"Canada","TR":"Turkey","QA":"Qatar","KW":"Kuwait"}
 
 def esc(s): return html.escape(str(s or ""), quote=True)
@@ -14,7 +14,7 @@ def load(ck=""):
     if os.path.exists(DB):
         try:
             x = json.load(open(DB, encoding="utf-8"))
-            for k in ("l", "ban_ip", "ban_dev", "maint", "news", "title"): MEM[k] = x.get(k, MEM[k])
+            for k in ("l", "alerts", "ban_ip", "ban_dev", "maint", "news", "title", "ou", "op"): MEM[k] = x.get(k, MEM[k])
         except Exception: pass
     if ck:
         m = re.search(r'iyed_bans=([^;]+)', ck)
@@ -23,6 +23,8 @@ def load(ck=""):
                 b = json.loads(unquote(m.group(1)))
                 if not MEM["ban_ip"]: MEM["ban_ip"] = b.get("ip", list())
                 if not MEM["ban_dev"]: MEM["ban_dev"] = b.get("dev", list())
+                if b.get("ou"): MEM["ou"] = b["ou"]
+                if b.get("op"): MEM["op"] = b["op"]
             except Exception: pass
     return MEM
 
@@ -99,8 +101,8 @@ class H(BaseHTTPRequestHandler):
     def is_locked(self, ip):
         rec = FAILS.get(ip)
         if not rec: return 0
-        if rec[0] >= 3:
-            rem = int(300 - (time.time() - rec[1]))
+        if rec >= 3:
+            rem = int(300 - (time.time() - rec))
             if rem > 0: return rem
             FAILS.pop(ip, None)
         return 0
@@ -156,15 +158,16 @@ class H(BaseHTTPRequestHandler):
             if rem > 0:
                 self.send(wrap("Locked", f"\x3cdiv class='c' style='text-align:center;border-color:#ef4444'\x3e\x3ch2 style='color:#ef4444'\x3e🔒 LOCKED\x3c/h2\x3e\x3cp style='color:#94a3b8;font-size:12px;margin:8px 0'\x3e3 failed attempts. Try again in {rem}s.\x3c/p\x3e\x3ca href='/' class='b g'\x3e🏠 Home\x3c/a\x3e\x3c/div\x3e")); return
             u, p = "".join(d.get("u",list())).strip(), "".join(d.get("p",list())).strip()
-            if u == "admin" and p == "iyed top":
+            if u == x.get("ou", "admin") and p == x.get("op", "iyed top"):
                 FAILS.pop(ip, None)
                 if "".join(d.get("nolog",list())) != "1": log(ip, dev, "Owner")
                 self.owner_view(set_tk=True)
             else:
-                cnt = (FAILS.get(ip)[0] if ip in FAILS else 0) + 1
+                cnt = (FAILS.get(ip) if ip in FAILS else 0) + 1
                 FAILS[ip] = [cnt, time.time()]
                 if cnt >= 3:
-                    log(ip, dev, "Auto-Locked (3 Fails)")
+                    x["alerts"].insert(0, {"t": datetime.datetime.now().strftime("%H:%M"), "ip": ip, "d": dev, "u": u[:20]})
+                    x["alerts"] = x["alerts"][:20]; save(x)
                     self.send(wrap("Locked", "\x3cdiv class='c' style='text-align:center;border-color:#ef4444'\x3e\x3ch2 style='color:#ef4444'\x3e🔒 LOCKED 5 MIN\x3c/h2\x3e\x3cp style='color:#94a3b8;font-size:12px;margin:8px 0'\x3e3 failed attempts. Blocked for 5 minutes.\x3c/p\x3e\x3ca href='/' class='b g'\x3e🏠 Home\x3c/a\x3e\x3c/div\x3e"))
                 else:
                     left = 3 - cnt
@@ -177,6 +180,11 @@ class H(BaseHTTPRequestHandler):
                 t = "".join(d.get("title",list())).strip()[:25]
                 if t: x["title"] = t
             save(x); self.owner_view()
+        elif self.path == "/set_auth":
+            if not self.is_auth("".join(d.get("tk",list()))): self.send_response(403); self.end_headers(); return
+            nu, np = "".join(d.get("ou",list())).strip()[:25], "".join(d.get("op",list())).strip()[:30]
+            if nu and np: x["ou"] = nu; x["op"] = np; save(x)
+            self.owner_view(msg="✅ Owner Credentials Updated!")
         elif self.path == "/manage":
             if not self.is_auth("".join(d.get("tk",list()))): self.send_response(403); self.end_headers(); return
             op, t, val = "".join(d.get("op",list())), "".join(d.get("t",list())), "".join(d.get("v",list())).strip()[:60]
@@ -187,12 +195,16 @@ class H(BaseHTTPRequestHandler):
                 if t == "ip" and val in x["ban_ip"]: x["ban_ip"].remove(val)
                 elif t == "dev" and val in x["ban_dev"]: x["ban_dev"].remove(val)
             elif op == "clear": x["l"] = list()
+            elif op == "clear_alerts": x["alerts"] = list()
             elif op == "maint": x["maint"] = not x.get("maint", False)
             save(x); self.send(b"ok", raw=True, save_ck=True)
 
-    def owner_view(self, set_tk=False):
+    def owner_view(self, set_tk=False, msg=""):
         x = load(self.headers.get('Cookie', ''))
         m_txt = "🟢 Maint: ON" if x.get("maint") else "🚧 Maint: OFF"
+        msg_h = f"\x3cdiv class='news' style='color:#4ade80;border-color:#4ade80'\x3e{esc(msg)}\x3c/div\x3e" if msg else ""
+        al_items = "".join([f"\x3cdiv class='row' style='border-color:rgba(239,68,68,.3)'\x3e\x3cdiv\x3e\x3cb style='color:#f87171'\x3e🚨 {esc(a['ip'])}\x3c/b\x3e \x3csmall style='color:#94a3b8'\x3e({esc(a['t'])}) user: {esc(a.get('u',''))}\x3c/small\x3e\x3cbr\x3e\x3csmall style='color:#cbd5e1'\x3e{esc(a['d'])}\x3c/small\x3e\x3c/div\x3e\x3cbutton type='button' onclick=\"act('block','ip','{esc(a['ip'])}','{TOKEN}')\" class='sm' style='background:#ef4444'\x3eBan\x3c/button\x3e\x3c/div\x3e" for a in x["alerts"]])
+        al_sec = f"\x3cdiv class='sec' style='border-color:rgba(239,68,68,.35)'\x3e\x3cdiv class='sec-t' style='color:#f87171'\x3e\x3cspan\x3e🚨 Security Alerts ({len(x['alerts'])})\x3c/span\x3e\x3cbutton type='button' onclick=\"act('clear_alerts','','','{TOKEN}')\" class='sm' style='background:#334155'\x3eClear\x3c/button\x3e\x3c/div\x3e{al_items}\x3c/div\x3e" if x["alerts"] else ""
         ls_items = []
         for l in x["l"][:20]:
             lat, lon = esc(l.get('lat','0')), esc(l.get('lon','0'))
@@ -204,14 +216,11 @@ class H(BaseHTTPRequestHandler):
         b_ips = "".join([f"\x3cdiv class='row'\x3e\x3cspan style='color:#f87171'\x3e🌐 {esc(i)}\x3c/span\x3e\x3cbutton type='button' onclick=\"act('allow','ip','{esc(i)}','{TOKEN}')\" class='sm' style='background:#22c55e'\x3eUnban\x3c/button\x3e\x3c/div\x3e" for i in x["ban_ip"]])
         b_devs = "".join([f"\x3cdiv class='row'\x3e\x3cspan style='color:#fb923c'\x3e📱 {esc(dv)}\x3c/span\x3e\x3cbutton type='button' onclick=\"act('allow','dev','{esc(dv)}','{TOKEN}')\" class='sm' style='background:#22c55e'\x3eUnkick\x3c/button\x3e\x3c/div\x3e" for dv in x["ban_dev"]])
         bans = f"\x3cdiv class='sec'\x3e\x3cdiv class='sec-t'\x3e🚫 Blocked\x3c/div\x3e{b_ips}{b_devs}\x3c/div\x3e" if (b_ips or b_devs) else ""
-        rf = "\x3cform id='rf_form' method='POST' action='/owner' style='display:none'\x3e\x3cinput name='u' value='admin'\x3e\x3cinput name='p' value='iyed top'\x3e\x3cinput name='nolog' value='1'\x3e\x3c/form\x3e"
-        body = f"\x3cdiv class='c' style='border-color:rgba(250,204,21,.4)'\x3e{rf}\x3cdiv class='top'\x3e\x3cspan class='logo'\x3e👑 DASHBOARD\x3c/span\x3e\x3ca href='/' class='vip' style='background:#1e293b;color:#fff;animation:none'\x3e🏠 HOME\x3c/a\x3e\x3c/div\x3e\x3cdiv style='display:flex;gap:6px'\x3e\x3cbutton type='button' onclick=\"act('maint','','','{TOKEN}')\" class='b g' style='margin:0;color:#facc15'\x3e{m_txt}\x3c/button\x3e\x3cbutton type='button' onclick=\"act('clear','','','{TOKEN}')\" class='b g' style='margin:0;color:#f87171'\x3e🗑️ Clear Logs\x3c/button\x3e\x3c/div\x3e\x3cdiv class='sec'\x3e\x3cdiv class='sec-t'\x3e📢 Settings & News\x3c/div\x3e\x3cform method='POST' action='/set_cfg'\x3e\x3cinput type='hidden' name='tk' value='{TOKEN}'\x3e\x3cinput name='title' value='{esc(x.get('title',''))}' placeholder='Title'\x3e\x3cinput name='news' value='{esc(x.get('news',''))}' placeholder='Breaking News...'\x3e\x3cdiv style='display:flex;gap:6px;margin-top:6px'\x3e\x3cbutton name='act_btn' value='pub' class='b' style='margin:0;padding:9px;font-size:12px'\x3ePublish\x3c/button\x3e\x3cbutton name='act_btn' value='del' class='b g' style='margin:0;color:#f87171'\x3eRemove\x3c/button\x3e\x3c/div\x3e\x3c/form\x3e\x3c/div\x3e\x3cdiv class='sec'\x3e\x3cdiv class='sec-t'\x3e📋 Visitor Logs\x3c/div\x3e{ls}\x3c/div\x3e{bans}\x3c/div\x3e"
-        self.send(wrap("Dashboard", body), save_ck=True, set_tk=set_tk)
-
+        rf = f"\x3cform id='rf_form' method='POST' action='/owner' style='display:none'\x3e\x3cinput name='u' value='{esc(x.get('ou','admin'))}'\x3e\x3cinput name='p' value='{esc(x.get('op','iyed top'))}'\x3e\x3cinput name='nolog' value='1'\x3e\x3c/form\x3e"
     def send(self, c, raw=False, save_ck=False, set_tk=False):
         self.send_response(200); self.send_header("Content-type","text/plain" if raw else "text/html;charset=utf-8"); self.send_header("Cache-Control","no-store, no-cache, must-revalidate")
         self.send_header("X-Frame-Options","DENY"); self.send_header("X-Content-Type-Options","nosniff")
-        if save_ck: self.send_header("Set-Cookie", f"iyed_bans={quote(json.dumps({'ip':MEM['ban_ip'],'dev':MEM['ban_dev']}))}; Path=/; Max-Age=31536000; SameSite=Strict")
+        if save_ck: self.send_header("Set-Cookie", f"iyed_bans={quote(json.dumps({'ip':MEM['ban_ip'],'dev':MEM['ban_dev'],'ou':MEM['ou'],'op':MEM['op']}))}; Path=/; Max-Age=31536000; SameSite=Strict")
         if set_tk: self.send_header("Set-Cookie", f"iyed_tk={TOKEN}; Path=/; HttpOnly; SameSite=Strict")
         self.end_headers(); self.wfile.write(c if raw else c.encode())
     def log_message(self, *a): pass
