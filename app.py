@@ -1,6 +1,6 @@
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import parse_qs
-import datetime, json, os, time, re, urllib.request
+import datetime, json, os, time, re
 
 DB = "db.json"
 
@@ -21,23 +21,6 @@ def save(x): json.dump(x, open(DB, "w", encoding="utf-8"))
 def get_flag(cc):
     if not cc or len(cc) != 2: return "🌍"
     return "".join(chr(127397 + ord(c)) for c in cc.upper())
-
-def get_geo(ip):
-    try:
-        req = urllib.request.Request(f"https://ipwho.is{ip}", headers={"User-Agent": "Mozilla/5.0"})
-        d = json.loads(urllib.request.urlopen(req, timeout=3).read().decode())
-        if d.get("success"):
-            fl = get_flag(d.get("country_code", ""))
-            return {"loc": f"{fl} {d.get('country','')} - {d.get('city','')}", "lat": d.get("latitude", 0), "lon": d.get("longitude", 0)}
-    except Exception: pass
-    try:
-        req = urllib.request.Request(f"http://ip-api.com{ip}?fields=status,country,countryCode,city,lat,lon", headers={"User-Agent": "Mozilla/5.0"})
-        d = json.loads(urllib.request.urlopen(req, timeout=3).read().decode())
-        if d.get("status") == "success":
-            fl = get_flag(d.get("countryCode", ""))
-            return {"loc": f"{fl} {d.get('country','')} - {d.get('city','')}", "lat": d.get("lat", 0), "lon": d.get("lon", 0)}
-    except Exception: pass
-    return {"loc": "🌍 موقع غير محدد", "lat": 0, "lon": 0}
 
 def get_brand(md):
     u = md.upper()
@@ -66,20 +49,20 @@ def get_dev(ua):
         return ver
     return "متصفح ويب"
 
-def log(ip, dev, a, s):
+def log(ip, dev, a, s, loc="", lat="0", lon="0"):
     x = load()
     now = time.time()
     first = next(iter(x["l"]), None)
     if first and first.get("ip") == ip and first.get("a") == a and (now - first.get("ts", 0) < 15):
         if dev and "(" in dev: first["d"] = dev
+        if loc: first["loc"] = loc; first["lat"] = lat; first["lon"] = lon
         first["ts"] = now
     else:
-        g = get_geo(ip)
-        x["l"].insert(0, {"ts": now, "t": datetime.datetime.now().strftime("%H:%M:%S"), "ip": ip, "d": dev, "loc": g["loc"], "lat": g["lat"], "lon": g["lon"], "a": a, "s": s})
+        x["l"].insert(0, {"ts": now, "t": datetime.datetime.now().strftime("%H:%M:%S"), "ip": ip, "d": dev, "loc": loc or "🌍 جاري التحديد...", "lat": lat, "lon": lon, "a": a, "s": s})
     x["l"] = x["l"][:30]; save(x)
 
 CSS = "*{box-sizing:border-box;margin:0;padding:0;font-family:Tahoma,sans-serif}body{background:#050811;background-image:radial-gradient(circle at 50% 0%,rgba(56,189,248,.18),transparent 60%),linear-gradient(rgba(56,189,248,.04) 1px,transparent 1px),linear-gradient(90deg,rgba(56,189,248,.04) 1px,transparent 1px);background-size:100% 100%,28px 28px,28px 28px;color:#f8fafc;min-height:100vh;display:flex;justify-content:center;align-items:center;padding:15px}.c{background:rgba(11,17,32,.88);backdrop-filter:blur(14px);border:1px solid rgba(56,189,248,.35);border-radius:22px;padding:22px;width:100%;max-width:490px;box-shadow:0 20px 50px rgba(0,0,0,.7),0 0 30px rgba(56,189,248,.12)}input,select{width:100%;padding:11px;border-radius:11px;border:1px solid #1e293b;background:#060b16;color:#fff;margin:6px 0;transition:.3s}input:focus{border-color:#38bdf8;outline:none;box-shadow:0 0 12px rgba(56,189,248,.25)}.b{width:100%;padding:12px;border:none;border-radius:12px;background:linear-gradient(135deg,#0ea5e9,#6366f1);color:#fff;font-weight:bold;cursor:pointer;display:block;text-align:center;text-decoration:none;margin-top:10px;transition:.3s;box-shadow:0 4px 15px rgba(14,165,233,.3)}.b:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(99,102,241,.45)}.b:disabled{opacity:.6;cursor:not-allowed;transform:none}.g{background:#111827;border:1px solid #1f2937;box-shadow:none;margin-top:0;margin-bottom:10px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}.box{background:linear-gradient(180deg,#090f1d,#060a14);padding:12px;border-radius:14px;text-align:center;border:1px solid rgba(56,189,248,.15)}.v{font-size:20px;font-weight:bold;color:#38bdf8;margin-top:4px}.row{display:flex;justify-content:space-between;align-items:center;background:#070c18;padding:9px 12px;border-radius:10px;margin:6px 0;font-size:12px;border:1px solid #1e293b;gap:6px}.tabs{display:flex;gap:8px;margin-bottom:14px}.tab{flex:1;padding:9px;text-align:center;background:#070c18;border-radius:10px;color:#94a3b8;text-decoration:none;font-size:12px;border:1px solid #1e293b;transition:.3s}.act{background:rgba(56,189,248,.14);color:#38bdf8;border-color:#38bdf8;font-weight:bold}@keyframes shine{0%{background-position:0% 50%;box-shadow:0 0 10px rgba(250,204,21,.2)}50%{background-position:100% 50%;box-shadow:0 0 22px rgba(250,204,21,.55)}100%{background-position:0% 50%;box-shadow:0 0 10px rgba(250,204,21,.2)}}.owner-banner{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;margin-bottom:12px;border-radius:13px;text-decoration:none;color:#090d16;font-weight:bold;font-size:13px;background:linear-gradient(270deg,#f59e0b,#fde047,#d97706,#fef08a);background-size:300% 300%;animation:shine 4s ease infinite;border:1px solid #fef08a;transition:.3s}.royal-box{border:1px solid rgba(250,204,21,.55);box-shadow:0 0 40px rgba(250,204,21,.18)}.royal-btn{background:linear-gradient(90deg,#d97706,#facc15,#d97706);color:#090d16;font-weight:bold;box-shadow:0 4px 15px rgba(250,204,21,.3)}.diag{background:#070c18;border:1px solid #38bdf8;border-radius:12px;padding:13px;margin-top:12px;font-size:12px;line-height:1.7}.sm{padding:5px 8px;border:none;color:#fff;border-radius:6px;font-size:11px;cursor:pointer;font-weight:bold;text-decoration:none;display:inline-block}.news{background:rgba(56,189,248,.1);border:1px solid rgba(56,189,248,.35);color:#38bdf8;padding:8px 10px;border-radius:10px;font-size:12px;margin-bottom:12px;text-align:center}.gauge{width:170px;height:95px;margin:0 auto 6px;position:relative;display:flex;align-items:flex-end;justify-content:center}.gauge svg{width:170px;height:95px;overflow:visible}.g-val{position:absolute;bottom:4px;font-size:22px;font-weight:bold;color:#fff;text-shadow:0 0 12px rgba(56,189,248,.7)}.g-sub{font-size:10px;color:#38bdf8;text-align:center;margin-bottom:6px}"
-JS = "\x3cscript\x3easync function detectDev(pg){let txt='',cip='',md='';try{const g=await fetch('https://ipify.org');const j=await g.json();cip=j.ip||''}catch(e){}if(navigator.userAgentData){try{const u=await navigator.userAgentData.getHighEntropyValues(['model','platformVersion']);let v=u.platformVersion?parseInt(u.platformVersion):'';md=u.model||'';txt='Android '+(v?v+' ':'')+(md?'('+md+')':'')}catch(e){}}const r=await fetch('/sync?t='+Date.now(),{method:'POST',body:new URLSearchParams({d:txt,m:md,p:pg,ip:cip})});const res=await r.text();if(res==='RESTRICTED')location.reload()}async function act(op,t,v){await fetch('/manage',{method:'POST',body:new URLSearchParams({op:op,t:t,v:v})});document.getElementById('rf_form').submit()}function setGauge(mbps){const arc=document.getElementById('g_arc'),txt=document.getElementById('g_txt');if(!arc)return;const pct=Math.min(mbps/100,1);arc.style.strokeDashoffset=220-(220*pct);txt.innerText=mbps+' Mbps'}\x3c/script\x3e"
+JS = "\x3cscript\x3easync function detectDev(pg){let txt='',cip='',md='',cn='',cc='',ct='',lt='0',ln='0';try{const g=await fetch('https://ipwho.is');const j=await g.json();if(j.success){cip=j.ip||'';cn=j.country||'';cc=j.country_code||'';ct=j.city||'';lt=String(j.latitude||'0');ln=String(j.longitude||'0')}}catch(e){try{const g2=await fetch('https://ipapi.co');const j2=await g2.json();cip=j2.ip||'';cn=j2.country_name||'';cc=j2.country_code||'';ct=j2.city||'';lt=String(j2.latitude||'0');ln=String(j2.longitude||'0')}catch(e2){}}if(navigator.userAgentData){try{const u=await navigator.userAgentData.getHighEntropyValues(['model','platformVersion']);let v=u.platformVersion?parseInt(u.platformVersion):'';md=u.model||'';txt='Android '+(v?v+' ':'')+(md?'('+md+')':'')}catch(e){}}const r=await fetch('/sync?t='+Date.now(),{method:'POST',body:new URLSearchParams({d:txt,m:md,p:pg,ip:cip,cn:cn,cc:cc,ct:ct,lt:lt,ln:ln})});const res=await r.text();if(res==='RESTRICTED')location.reload()}async function act(op,t,v){await fetch('/manage',{method:'POST',body:new URLSearchParams({op:op,t:t,v:v})});document.getElementById('rf_form').submit()}function setGauge(mbps){const arc=document.getElementById('g_arc'),txt=document.getElementById('g_txt');if(!arc)return;const pct=Math.min(mbps/100,1);arc.style.strokeDashoffset=220-(220*pct);txt.innerText=mbps+' Mbps'}\x3c/script\x3e"
 wrap = lambda t, b, ex="": f"\x3c!DOCTYPE html\x3e\x3chtml lang='ar' dir='rtl'\x3e\x3chead\x3e\x3cmeta charset='UTF-8'\x3e\x3cmeta name='viewport' content='width=device-width,initial-scale=1'\x3e\x3cmeta http-equiv='Cache-Control' content='no-store'\x3e\x3ctitle\x3e{t}\x3c/title\x3e\x3cstyle\x3e{CSS}\x3c/style\x3e{JS}\x3c/head\x3e\x3cbody {ex}\x3e{b}\x3c/body\x3e\x3c/html\x3e"
 TOP_NAV = lambda a: f"\x3ca href='/owner' class='owner-banner'\x3e\x3cspan\x3e👑 المالك\x3c/span\x3e\x3cspan style='background:#090d16;color:#facc15;padding:3px 10px;border-radius:8px;font-size:11px'\x3eدخول خاص ⚡\x3c/span\x3e\x3c/a\x3e\x3cdiv class='tabs'\x3e\x3ca href='/' class='tab {'act' if a==1 else ''}'\x3e⚡ قياس السرعة\x3c/a\x3e\x3ca href='/staff' class='tab {'act' if a==2 else ''}'\x3e🛡️ Admin\x3c/a\x3e\x3c/div\x3e"
 class H(BaseHTTPRequestHandler):
@@ -125,10 +108,13 @@ class H(BaseHTTPRequestHandler):
         d, x = parse_qs(raw.decode(errors="ignore")), load()
         if self.path.startswith("/sync"):
             nd, md, pg, cip = "".join(d.get("d",list())).strip(), "".join(d.get("m",list())).strip(), "".join(d.get("p",list())).strip(), "".join(d.get("ip",list())).strip()
+            cn, cc, ct = "".join(d.get("cn",list())).strip(), "".join(d.get("cc",list())).strip(), "".join(d.get("ct",list())).strip()
+            lt, ln = "".join(d.get("lt",["0"])).strip(), "".join(d.get("ln",["0"])).strip()
             real_ip = cip if cip else ip
             brand = get_brand(md) if md else ""
             final_dev = f"{brand} | {nd}" if nd else dev
-            log(real_ip, final_dev, pg or "زيارة", "👁️")
+            loc_str = f"{get_flag(cc)} {cn} - {ct}" if cn else ""
+            log(real_ip, final_dev, pg or "زيارة", "👁️", loc_str, lt, ln)
             res = b"RESTRICTED" if self.is_banned(real_ip, final_dev) else b"ok"
             self.send_response(200); self.end_headers(); self.wfile.write(res)
         elif self.path == "/score":
@@ -177,7 +163,7 @@ class H(BaseHTTPRequestHandler):
         p_lbl = {"view":"مراقبة فقط","clear":"مراقبة + مسح السجل","ban":"حظر وطرد","full":"صلاحية كاملة"}.get(perm, perm)
         ls_items = []
         for l in x["l"][:15]:
-            map_url = f"https://google.com{l.get('lat',0)},{l.get('lon',0)}" if l.get("lat") else f"https://google.com{l.get('loc','')}"
+            map_url = f"https://google.com{l.get('lat',0)},{l.get('lon',0)}" if l.get("lat") and l.get("lat") != "0" else f"https://google.com{l.get('loc','')}"
             btns = f"\x3ca href='{map_url}' target='_blank' class='sm' style='background:#0284c7'\x3e📍 خريطة\x3c/a\x3e"
             if can_ban:
                 btns += f" \x3cbutton type='button' onclick=\"act('block','ip','{l['ip']}')\" class='sm' style='background:#ef4444'\x3eحظر IP\x3c/button\x3e \x3cbutton type='button' onclick=\"act('block','dev','{l['d']}')\" class='sm' style='background:#f97316'\x3eطرد\x3c/button\x3e"
@@ -189,7 +175,7 @@ class H(BaseHTTPRequestHandler):
         lb_btn = "\x3cbutton type='button' onclick=\"act('clear_lb','','')\" class='b g' style='color:#38bdf8'\x3e🏆 تصفير لوحة الشرف\x3c/button\x3e" if perm=='full' else ""
         ban_sec = f"\x3ch3 style='margin:10px 0 6px;color:#f87171'\x3e🚫 المحظورون والمطرودون\x3c/h3\x3e{b_ips}{b_devs}" if can_ban else ""
         rf = f"\x3cform id='rf_form' method='POST' action='/staff' style='display:none'\x3e\x3cinput name='u' value='{adm['u']}'\x3e\x3cinput name='p' value='{adm['p']}'\x3e\x3c/form\x3e"
-        self.send(wrap("لوحة المشرف", f"\x3cdiv class='c'\x3e{rf}\x3ca href='/' class='b g'\x3e🏠 الرئيسية\x3c/a\x3e\x3ch3\x3e🛡️ المشرف: {adm['u']}\x3c/h3\x3e\x3cp style='color:#38bdf8;font-size:12px;margin-bottom:8px'\x3eالصلاحية: {p_lbl}\x3c/p\x3e{clr_btn}{lb_btn}\x3ch3 style='margin:10px 0 6px'\x3e📋 سجل الزوار والمواقع (Google Maps)\x3c/h3\x3e{ls}{ban_sec}\x3c/div\x3e"))
+        self.send(wrap("لوحة المشرف", f"\x3cdiv class='c'\x3e{rf}\x3ca href='/' class='b g'\x3e🏠 الرئيسية\x3c/a\x3e\x3ch3\x3e🛡️ المشرف: {adm['u']}\x3c/h3\x3e\x3cp style='color:#38bdf8;font-size:12px;margin-bottom:8px'\x3eالصلاحية: {p_lbl}\x3c/p\x3e{clr_btn}{lb_btn}\x3ch3 style='margin:10px 0 6px'\x3e📋 سجل الزوار والمواقع\x3c/h3\x3e{ls}{ban_sec}\x3c/div\x3e"))
 
     def owner_view(self):
         x = load()
