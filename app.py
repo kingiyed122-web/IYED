@@ -1,10 +1,14 @@
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from urllib.parse import parse_qs, quote, unquote
-import datetime, json, os, time, re, urllib.request
+import datetime, json, os, time, re, urllib.request, html, secrets
 
 DB = "db.json"
+TOKEN = secrets.token_hex(24)
+FAILS = {}
 MEM = {"l": list(), "ban_ip": list(), "ban_dev": list(), "maint": False, "news": "", "title": "NETPULSE"}
 CC_MAP = {"TN":"Tunisia","DE":"Germany","FR":"France","US":"USA","GB":"UK","SA":"Saudi Arabia","AE":"UAE","EG":"Egypt","MA":"Morocco","DZ":"Algeria","IT":"Italy","ES":"Spain","CA":"Canada","TR":"Turkey","QA":"Qatar","KW":"Kuwait"}
+
+def esc(s): return html.escape(str(s or ""), quote=True)
 
 def load(ck=""):
     if os.path.exists(DB):
@@ -28,7 +32,7 @@ def save(x):
     except Exception: pass
 
 def get_flag(cc):
-    return "".join(chr(127397 + ord(c)) for c in cc.upper()) if cc and len(cc) == 2 else "🌍"
+    return "".join(chr(127397 + ord(c)) for c in cc.upper()) if cc and len(cc) == 2 and cc.isalpha() else "🌍"
 
 def srv_geo(ip):
     try:
@@ -68,17 +72,17 @@ def log(ip, dev, a, loc="", lat="0", lon="0"):
     x, now = load(), time.time()
     first = next(iter(x["l"]), None)
     if first and first.get("ip") == ip and first.get("a") == a and (now - first.get("ts", 0) < 15):
-        if dev and "(" in dev: first["d"] = dev
-        if loc: first["loc"] = loc; first["lat"] = lat; first["lon"] = lon
+        if dev and "(" in dev: first["d"] = dev[:60]
+        if loc: first["loc"] = loc[:40]; first["lat"] = lat[:15]; first["lon"] = lon[:15]
         first["ts"] = now
     else:
-        c_loc = loc or srv_geo(ip) or "🌍 Global"
-        x["l"].insert(0, {"ts": now, "t": datetime.datetime.now().strftime("%H:%M"), "ip": ip, "d": dev, "loc": c_loc, "lat": lat, "lon": lon, "a": a})
+        c_loc = (loc or srv_geo(ip) or "🌍 Global")[:40]
+        x["l"].insert(0, {"ts": now, "t": datetime.datetime.now().strftime("%H:%M"), "ip": ip[:45], "d": dev[:60], "loc": c_loc, "lat": lat[:15], "lon": lon[:15], "a": a[:20]})
     x["l"] = x["l"][:50]; save(x)
 
 CSS = "*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,sans-serif}body{background:#030712;background-image:radial-gradient(circle at 20% 20%,rgba(6,182,212,.15),transparent 45%),radial-gradient(circle at 80% 80%,rgba(168,85,247,.15),transparent 45%);color:#f8fafc;min-height:100vh;display:flex;justify-content:center;align-items:center;padding:14px}.c{background:rgba(15,23,42,.78);backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,.1);border-radius:26px;padding:20px;width:100%;max-width:440px;box-shadow:0 25px 60px rgba(0,0,0,.8)}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.logo{font-weight:900;font-size:17px;letter-spacing:1px;background:linear-gradient(90deg,#22d3ee,#a855f7);-webkit-background-clip:text;-webkit-text-fill-color:transparent}@keyframes glow{0%,100%{box-shadow:0 0 12px rgba(250,204,21,.3)}50%{box-shadow:0 0 24px rgba(250,204,21,.7)}}.vip{padding:6px 14px;border-radius:20px;background:linear-gradient(135deg,#f59e0b,#eab308);color:#030712;font-weight:800;font-size:11px;text-decoration:none;animation:glow 3s infinite;transition:.2s}.vip:hover{transform:scale(1.05)}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;margin:12px 0}.box{background:rgba(3,7,18,.65);padding:11px;border-radius:16px;border:1px solid rgba(255,255,255,.06);text-align:center;transition:.3s}.box:hover{border-color:rgba(34,211,238,.4)}.lbl{font-size:10px;text-transform:uppercase;letter-spacing:1px;color:#94a3b8}.v{font-size:19px;font-weight:800;margin-top:2px}.b{width:100%;padding:12px;border:none;border-radius:14px;background:linear-gradient(135deg,#06b6d4,#8b5cf6);color:#fff;font-weight:800;font-size:13px;cursor:pointer;display:block;text-align:center;text-decoration:none;margin-top:9px;transition:.3s;box-shadow:0 8px 25px rgba(6,182,212,.25)}.b:hover{transform:translateY(-2px)}.b:disabled{opacity:.5;transform:none}input{width:100%;padding:11px;border-radius:12px;border:1px solid rgba(255,255,255,.1);background:rgba(3,7,18,.8);color:#fff;margin:5px 0;font-size:13px}input:focus{border-color:#22d3ee;outline:none}.g{background:rgba(255,255,255,.06);box-shadow:none;font-size:12px;padding:10px}.row{display:flex;justify-content:space-between;align-items:center;background:rgba(3,7,18,.7);padding:9px 12px;border-radius:12px;margin:6px 0;font-size:12px;border:1px solid rgba(255,255,255,.06);gap:6px}.sec{background:rgba(3,7,18,.55);padding:11px;border-radius:16px;border:1px solid rgba(255,255,255,.06);margin-top:11px}.sec-t{color:#facc15;font-size:11px;font-weight:800;margin-bottom:8px;text-transform:uppercase;letter-spacing:.5px;display:flex;justify-content:space-between;align-items:center}.sm{padding:5px 9px;border:none;color:#fff;border-radius:8px;font-size:11px;cursor:pointer;font-weight:700;text-decoration:none}.news{background:rgba(250,204,21,.1);border:1px solid rgba(250,204,21,.35);color:#fde047;padding:8px 12px;border-radius:12px;font-size:12px;margin-bottom:10px;text-align:center;font-weight:700}.gauge{width:155px;height:84px;margin:0 auto 2px;position:relative;display:flex;align-items:flex-end;justify-content:center}.gauge svg{width:155px;height:84px;overflow:visible}.g-val{position:absolute;bottom:2px;font-size:23px;font-weight:900;color:#fff}.use-row{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}.pill{background:rgba(3,7,18,.7);border:1px solid rgba(255,255,255,.08);border-radius:11px;padding:7px 4px;text-align:center;font-size:11px;font-weight:700}"
-JS = "\x3cscript\x3easync function detectDev(pg){let txt='',cip='',md='',cn='',cc='',lt='0',ln='0';try{const g=await fetch('https://ipwho.is');const j=await g.json();if(j.success){cip=j.ip||'';cn=j.country||'';cc=j.country_code||'';lt=String(j.latitude||'0');ln=String(j.longitude||'0')}}catch(e){}if(!cc){try{const g2=await fetch('https://ipapi.co');const j2=await g2.json();cip=cip||j2.ip||'';cn=j2.country_name||'';cc=j2.country_code||'';lt=String(j2.latitude||'0');ln=String(j2.longitude||'0')}catch(e2){}}if(!cc){try{const g3=await fetch('https://country.is');const j3=await g3.json();cip=cip||j3.ip||'';cc=j3.country||''}catch(e3){}}if(navigator.userAgentData){try{const u=await navigator.userAgentData.getHighEntropyValues(['model','platformVersion']);let v=u.platformVersion?parseInt(u.platformVersion):'';md=u.model||'';txt='Android '+(v?v+' ':'')+(md?'('+md+')':'')}catch(e){}}const r=await fetch('/sync?t='+Date.now(),{method:'POST',body:new URLSearchParams({d:txt,m:md,p:pg,ip:cip,cn:cn,cc:cc,lt:lt,ln:ln})});if((await r.text())==='RESTRICTED')location.reload()}async function act(op,t,v){await fetch('/manage',{method:'POST',body:new URLSearchParams({op:op,t:t,v:v})});document.getElementById('rf_form').submit()}function setGauge(mbps){const arc=document.getElementById('g_arc'),txt=document.getElementById('g_txt');if(!arc)return;arc.style.strokeDashoffset=220-(220*Math.min(mbps/100,1));txt.innerText=mbps}\x3c/script\x3e"
-wrap = lambda t, b, ex="": f"\x3c!DOCTYPE html\x3e\x3chtml lang='en'\x3e\x3chead\x3e\x3cmeta charset='UTF-8'\x3e\x3cmeta name='viewport' content='width=device-width,initial-scale=1'\x3e\x3cmeta http-equiv='Cache-Control' content='no-store'\x3e\x3ctitle\x3e{t}\x3c/title\x3e\x3cstyle\x3e{CSS}\x3c/style\x3e{JS}\x3c/head\x3e\x3cbody {ex}\x3e{b}\x3c/body\x3e\x3c/html\x3e"
+JS = "\x3cscript\x3easync function detectDev(pg){let txt='',md='',cn='',cc='',lt='0',ln='0';try{const g=await fetch('https://ipwho.is');const j=await g.json();if(j.success){cn=j.country||'';cc=j.country_code||'';lt=String(j.latitude||'0');ln=String(j.longitude||'0')}}catch(e){}if(!cc){try{const g2=await fetch('https://ipapi.co');const j2=await g2.json();cn=j2.country_name||'';cc=j2.country_code||'';lt=String(j2.latitude||'0');ln=String(j2.longitude||'0')}catch(e2){}}if(!cc){try{const g3=await fetch('https://country.is');const j3=await g3.json();cc=j3.country||''}catch(e3){}}if(navigator.userAgentData){try{const u=await navigator.userAgentData.getHighEntropyValues(['model','platformVersion']);let v=u.platformVersion?parseInt(u.platformVersion):'';md=u.model||'';txt='Android '+(v?v+' ':'')+(md?'('+md+')':'')}catch(e){}}const r=await fetch('/sync?t='+Date.now(),{method:'POST',body:new URLSearchParams({d:txt,m:md,p:pg,cn:cn,cc:cc,lt:lt,ln:ln})});if((await r.text())==='RESTRICTED')location.reload()}async function act(op,t,v,tk){await fetch('/manage',{method:'POST',body:new URLSearchParams({op:op,t:t,v:v,tk:tk})});document.getElementById('rf_form').submit()}function setGauge(mbps){const arc=document.getElementById('g_arc'),txt=document.getElementById('g_txt');if(!arc)return;arc.style.strokeDashoffset=220-(220*Math.min(mbps/100,1));txt.innerText=mbps}\x3c/script\x3e"
+wrap = lambda t, b, ex="": f"\x3c!DOCTYPE html\x3e\x3chtml lang='en'\x3e\x3chead\x3e\x3cmeta charset='UTF-8'\x3e\x3cmeta name='viewport' content='width=device-width,initial-scale=1'\x3e\x3cmeta http-equiv='Cache-Control' content='no-store'\x3e\x3ctitle\x3e{esc(t)}\x3c/title\x3e\x3cstyle\x3e{CSS}\x3c/style\x3e{JS}\x3c/head\x3e\x3cbody {ex}\x3e{b}\x3c/body\x3e\x3c/html\x3e"
 class H(BaseHTTPRequestHandler):
     def vip_ip(self):
         f = self.headers.get('X-Forwarded-For', '')
@@ -88,10 +92,14 @@ class H(BaseHTTPRequestHandler):
         x = load(self.headers.get('Cookie', ''))
         return (ip in x["ban_ip"]) or any(b and b in dev for b in x["ban_dev"])
 
+    def is_auth(self, tk=""):
+        ck = self.headers.get('Cookie', '')
+        return (tk == TOKEN) or (f"iyed_tk={TOKEN}" in ck)
+
     def do_GET(self):
         ua, ck = self.headers.get('User-Agent', ''), self.headers.get('Cookie', '')
         x, ip, dev = load(ck), self.vip_ip(), get_dev(ua)
-        hdr = f"\x3cdiv class='top'\x3e\x3cspan class='logo'\x3e⚡ {x.get('title','NETPULSE')}\x3c/span\x3e\x3ca href='/owner' class='vip'\x3e👑 OWNER\x3c/a\x3e\x3c/div\x3e"
+        hdr = f"\x3cdiv class='top'\x3e\x3cspan class='logo'\x3e⚡ {esc(x.get('title','NETPULSE'))}\x3c/span\x3e\x3ca href='/owner' class='vip'\x3e👑 OWNER\x3c/a\x3e\x3c/div\x3e"
         if self.path != "/owner" and not self.path.startswith(("/ping", "/dl", "/favicon")):
             if self.is_banned(ip, dev):
                 self.send(wrap("Blocked", "\x3cdiv class='c' style='text-align:center;border-color:#ef4444'\x3e\x3ch2 style='color:#ef4444'\x3e⛔ BLOCKED\x3c/h2\x3e\x3cp style='color:#94a3b8;font-size:12px;margin-top:6px'\x3eAccess denied by Owner.\x3c/p\x3e\x3c/div\x3e"))
@@ -102,47 +110,59 @@ class H(BaseHTTPRequestHandler):
         if self.path.startswith("/favicon"):
             self.send_response(204); self.end_headers(); return
         if self.path == "/owner":
+            if self.is_auth():
+                self.owner_view(); return
             ob = "\x3cdiv class='c' style='border-color:rgba(250,204,21,.4)'\x3e\x3cdiv class='top'\x3e\x3cspan class='logo'\x3e👑 OWNER\x3c/span\x3e\x3ca href='/' class='vip' style='background:#1e293b;color:#fff;animation:none'\x3e← BACK\x3c/a\x3e\x3c/div\x3e\x3cform method='POST' action='/owner'\x3e\x3cinput name='u' placeholder='Username' required\x3e\x3cinput type='password' name='p' placeholder='Password' required\x3e\x3cbutton class='b' style='background:linear-gradient(135deg,#f59e0b,#eab308);color:#030712'\x3eUNLOCK\x3c/button\x3e\x3c/form\x3e\x3c/div\x3e"
             self.send(wrap("Owner", ob))
         elif self.path.startswith("/ping"): self.send_response(200); self.send_header("Cache-Control","no-store"); self.end_headers(); self.wfile.write(b"1")
         elif self.path.startswith("/dl"): self.send_response(200); self.send_header("Cache-Control","no-store"); self.end_headers(); self.wfile.write(b"0"*2097152)
         else:
             log(ip, dev, "Home")
-            news_html = f"\x3cdiv class='news'\x3e📢 {x['news']}\x3c/div\x3e" if x.get("news") else ""
+            news_html = f"\x3cdiv class='news'\x3e📢 {esc(x['news'])}\x3c/div\x3e" if x.get("news") else ""
             gauge = "\x3cdiv class='gauge'\x3e\x3csvg viewBox='0 0 160 90'\x3e\x3cdefs\x3e\x3clinearGradient id='grad' x1='0%' y1='0%' x2='100%' y2='0%'\x3e\x3cstop offset='0%' stop-color='#22d3ee'/\x3e\x3cstop offset='100%' stop-color='#a855f7'/\x3e\x3c/linearGradient\x3e\x3c/defs\x3e\x3cpath d='M 15 80 A 65 65 0 0 1 145 80' fill='none' stroke='rgba(255,255,255,.08)' stroke-width='12' stroke-linecap='round'/\x3e\x3cpath id='g_arc' d='M 15 80 A 65 65 0 0 1 145 80' fill='none' stroke='url(#grad)' stroke-width='12' stroke-linecap='round' stroke-dasharray='220' stroke-dashoffset='220' style='transition:stroke-dashoffset .5s ease'/\x3e\x3c/svg\x3e\x3cdiv class='g-val' id='g_txt'\x3e0.0\x3c/div\x3e\x3c/div\x3e\x3cdiv style='text-align:center;font-size:10px;color:#64748b;margin-bottom:4px'\x3eMBPS\x3c/div\x3e"
             usage = "\x3cdiv id='use_box' class='use-row' style='display:none'\x3e\x3cdiv class='pill' id='u4k'\x3e🎬 4K\x3c/div\x3e\x3cdiv class='pill' id='ugm'\x3e🎮 Gaming\x3c/div\x3e\x3cdiv class='pill' id='ucl'\x3e📹 Calls\x3c/div\x3e\x3c/div\x3e"
-            b = f"\x3cdiv class='c'\x3e{hdr}{news_html}{gauge}\x3cdiv class='grid'\x3e\x3cdiv class='box'\x3e\x3cdiv class='lbl'\x3ePing\x3c/div\x3e\x3cdiv class='v' id='p' style='color:#22d3ee'\x3e--\x3c/div\x3e\x3c/div\x3e\x3cdiv class='box'\x3e\x3cdiv class='lbl'\x3eJitter\x3c/div\x3e\x3cdiv class='v' id='j' style='color:#c084fc'\x3e--\x3c/div\x3e\x3c/div\x3e\x3cdiv class='box'\x3e\x3cdiv class='lbl'\x3eDownload\x3c/div\x3e\x3cdiv class='v' id='dl' style='color:#4ade80'\x3e--\x3c/div\x3e\x3c/div\x3e\x3cdiv class='box'\x3e\x3cdiv class='lbl'\x3eUpload\x3c/div\x3e\x3cdiv class='v' id='ul' style='color:#facc15'\x3e--\x3c/div\x3e\x3c/div\x3e\x3c/div\x3e{usage}\x3cdiv style='display:flex;gap:6px'\x3e\x3cbutton onclick='run()' class='b' id='btn'\x3e⚡ START TEST\x3c/button\x3e\x3cbutton onclick='shareRes()' class='b g' id='sh_btn' style='display:none;width:42%;margin-top:9px;color:#22d3ee;border:1px solid rgba(34,211,238,.3)'\x3e📋 Share\x3c/button\x3e\x3c/div\x3e\x3c/div\x3e\x3cscript\x3elet resTxt='';async function run(){{const b=document.getElementById('btn'),ub=document.getElementById('use_box'),sb=document.getElementById('sh_btn');b.disabled=true;ub.style.display='none';sb.style.display='none';b.innerText='PING...';let ps=Array();for(let i=0;i<6;i++){{let t=performance.now();await fetch('/ping?a='+Date.now());ps.push(performance.now()-t)}}let avgP=Math.round(ps.reduce((a,b)=>a+b)/6),jit=Math.round(Math.max(...ps)-Math.min(...ps));document.getElementById('p').innerText=avgP+' ms';document.getElementById('j').innerText=jit+' ms';b.innerText='DOWNLOAD...';let t1=performance.now();const r=await fetch('/dl?t='+Date.now()),bl=await r.blob();let dl=parseFloat(((bl.size*8/((performance.now()-t1)/1000))/1e6).toFixed(1));document.getElementById('dl').innerText=dl+' Mbps';setGauge(dl);b.innerText='UPLOAD...';let t2=performance.now();await fetch('/ul',{{method:'POST',body:new Uint8Array(524288)}});let ul=((524288*8/((performance.now()-t2)/1000))/1e6).toFixed(1);document.getElementById('ul').innerText=ul+' Mbps';setPill('u4k','🎬 4K',dl>=20);setPill('ugm','🎮 Gaming',avgP<=110&&jit<=35);setPill('ucl','📹 Calls',dl>=3&&ul>=1);ub.style.display='grid';resTxt='⚡ {x.get('title','NETPULSE')}\\n⬇️ Down: '+dl+' Mbps\\n⬆️ Up: '+ul+' Mbps\\n📶 Ping: '+avgP+' ms (Jitter: '+jit+' ms)';sb.style.display='block';b.disabled=false;b.innerText='🔄 AGAIN'}}function setPill(id,lbl,ok){{const el=document.getElementById(id);el.innerText=(ok?'✅ ':'⚠️ ')+lbl;el.style.color=ok?'#4ade80':'#facc15';el.style.borderColor=ok?'rgba(74,222,128,.4)':'rgba(250,204,21,.4)'}}function shareRes(){{navigator.clipboard.writeText(resTxt);const sb=document.getElementById('sh_btn');sb.innerText='✅ Copied!';setTimeout(()=>sb.innerText='📋 Share',2000)}}\x3c/script\x3e"
+            b = f"\x3cdiv class='c'\x3e{hdr}{news_html}{gauge}\x3cdiv class='grid'\x3e\x3cdiv class='box'\x3e\x3cdiv class='lbl'\x3ePing\x3c/div\x3e\x3cdiv class='v' id='p' style='color:#22d3ee'\x3e--\x3c/div\x3e\x3c/div\x3e\x3cdiv class='box'\x3e\x3cdiv class='lbl'\x3eJitter\x3c/div\x3e\x3cdiv class='v' id='j' style='color:#c084fc'\x3e--\x3c/div\x3e\x3c/div\x3e\x3cdiv class='box'\x3e\x3cdiv class='lbl'\x3eDownload\x3c/div\x3e\x3cdiv class='v' id='dl' style='color:#4ade80'\x3e--\x3c/div\x3e\x3c/div\x3e\x3cdiv class='box'\x3e\x3cdiv class='lbl'\x3eUpload\x3c/div\x3e\x3cdiv class='v' id='ul' style='color:#facc15'\x3e--\x3c/div\x3e\x3c/div\x3e\x3c/div\x3e{usage}\x3cdiv style='display:flex;gap:6px'\x3e\x3cbutton onclick='run()' class='b' id='btn'\x3e⚡ START TEST\x3c/button\x3e\x3cbutton onclick='shareRes()' class='b g' id='sh_btn' style='display:none;width:42%;margin-top:9px;color:#22d3ee;border:1px solid rgba(34,211,238,.3)'\x3e📋 Share\x3c/button\x3e\x3c/div\x3e\x3c/div\x3e\x3cscript\x3elet resTxt='';async function run(){{const b=document.getElementById('btn'),ub=document.getElementById('use_box'),sb=document.getElementById('sh_btn');b.disabled=true;ub.style.display='none';sb.style.display='none';b.innerText='PING...';let ps=Array();for(let i=0;i<6;i++){{let t=performance.now();await fetch('/ping?a='+Date.now());ps.push(performance.now()-t)}}let avgP=Math.round(ps.reduce((a,b)=>a+b)/6),jit=Math.round(Math.max(...ps)-Math.min(...ps));document.getElementById('p').innerText=avgP+' ms';document.getElementById('j').innerText=jit+' ms';b.innerText='DOWNLOAD...';let t1=performance.now();const r=await fetch('/dl?t='+Date.now()),bl=await r.blob();let dl=parseFloat(((bl.size*8/((performance.now()-t1)/1000))/1e6).toFixed(1));document.getElementById('dl').innerText=dl+' Mbps';setGauge(dl);b.innerText='UPLOAD...';let t2=performance.now();await fetch('/ul',{{method:'POST',body:new Uint8Array(524288)}});let ul=((524288*8/((performance.now()-t2)/1000))/1e6).toFixed(1);document.getElementById('ul').innerText=ul+' Mbps';setPill('u4k','🎬 4K',dl>=20);setPill('ugm','🎮 Gaming',avgP<=110&&jit<=35);setPill('ucl','📹 Calls',dl>=3&&ul>=1);ub.style.display='grid';resTxt='⚡ {esc(x.get('title','NETPULSE'))}\\n⬇️ Down: '+dl+' Mbps\\n⬆️ Up: '+ul+' Mbps\\n📶 Ping: '+avgP+' ms (Jitter: '+jit+' ms)';sb.style.display='block';b.disabled=false;b.innerText='🔄 AGAIN'}}function setPill(id,lbl,ok){{const el=document.getElementById(id);el.innerText=(ok?'✅ ':'⚠️ ')+lbl;el.style.color=ok?'#4ade80':'#facc15';el.style.borderColor=ok?'rgba(74,222,128,.4)':'rgba(250,204,21,.4)'}}function shareRes(){{navigator.clipboard.writeText(resTxt);const sb=document.getElementById('sh_btn');sb.innerText='✅ Copied!';setTimeout(()=>sb.innerText='📋 Share',2000)}}\x3c/script\x3e"
             self.send(wrap(x.get('title','NETPULSE'), b, "onload=\"detectDev('Home')\""))
     def do_POST(self):
         ip, dev, ck = self.vip_ip(), get_dev(self.headers.get('User-Agent', '')), self.headers.get('Cookie', '')
-        raw = self.rfile.read(int(self.headers.get('Content-Length', 0)))
+        clen = int(self.headers.get('Content-Length', 0))
+        if clen > 600000: self.send_response(413); self.end_headers(); return
+        raw = self.rfile.read(clen)
         if self.path == "/ul": self.send_response(200); self.end_headers(); self.wfile.write(b"ok"); return
         d, x = parse_qs(raw.decode(errors="ignore")), load(ck)
         if self.path.startswith("/sync"):
-            nd, md, pg, cip = "".join(d.get("d",list())).strip(), "".join(d.get("m",list())).strip(), "".join(d.get("p",list())).strip(), "".join(d.get("ip",list())).strip()
+            nd, md, pg = "".join(d.get("d",list())).strip(), "".join(d.get("m",list())).strip(), "".join(d.get("p",list())).strip()
             cn, cc, lt, ln = "".join(d.get("cn",list())).strip(), "".join(d.get("cc",list())).strip(), "".join(d.get("lt",["0"])).strip(), "".join(d.get("ln",["0"])).strip()
-            real_ip = cip if cip else ip
             final_dev = f"{get_brand(md)} | {nd}" if nd and md else dev
             c_name = cn if cn else CC_MAP.get(cc.upper(), cc)
             loc_str = f"{get_flag(cc)} {c_name}" if c_name else ""
-            log(real_ip, final_dev, pg or "Visit", loc_str, lt, ln)
-            res = b"RESTRICTED" if self.is_banned(real_ip, final_dev) else b"ok"
+            log(ip, final_dev, pg or "Visit", loc_str, lt, ln)
+            res = b"RESTRICTED" if self.is_banned(ip, final_dev) else b"ok"
             self.send_response(200); self.end_headers(); self.wfile.write(res)
         elif self.path == "/owner":
+            now = time.time()
+            f_rec = FAILS.get(ip, [0, 0])
+            if f_rec[0] >= 5 and now - f_rec[1] < 300:
+                self.send(wrap("Locked", "\x3cdiv class='c' style='text-align:center'\x3e\x3cp style='color:#ef4444'\x3eToo many attempts. Try in 5m.\x3c/p\x3e\x3c/div\x3e")); return
             u, p = "".join(d.get("u",list())).strip(), "".join(d.get("p",list())).strip()
             if u == "admin" and p == "iyed top":
+                FAILS.pop(ip, None)
                 if "".join(d.get("nolog",list())) != "1": log(ip, dev, "Owner")
-                self.owner_view()
-            else: self.send(wrap("Error", "\x3cdiv class='c' style='text-align:center'\x3e\x3cp style='color:#ef4444;margin-bottom:10px'\x3eInvalid Login\x3c/p\x3e\x3ca href='/owner' class='b g'\x3eRetry\x3c/a\x3e\x3c/div\x3e"))
+                self.owner_view(set_tk=True)
+            else:
+                FAILS[ip] = [f_rec[0] + 1, now]
+                self.send(wrap("Error", "\x3cdiv class='c' style='text-align:center'\x3e\x3cp style='color:#ef4444;margin-bottom:10px'\x3eInvalid Login\x3c/p\x3e\x3ca href='/owner' class='b g'\x3eRetry\x3c/a\x3e\x3c/div\x3e"))
         elif self.path == "/set_cfg":
+            if not self.is_auth("".join(d.get("tk",list()))): self.send_response(403); self.end_headers(); return
             if "".join(d.get("act_btn",list())).strip() == "del": x["news"] = ""
             else:
-                x["news"] = "".join(d.get("news",list())).strip()
-                t = "".join(d.get("title",list())).strip()
+                x["news"] = "".join(d.get("news",list())).strip()[:120]
+                t = "".join(d.get("title",list())).strip()[:25]
                 if t: x["title"] = t
             save(x); self.owner_view()
         elif self.path == "/manage":
-            op, t, val = "".join(d.get("op",list())), "".join(d.get("t",list())), "".join(d.get("v",list())).strip()
+            if not self.is_auth("".join(d.get("tk",list()))): self.send_response(403); self.end_headers(); return
+            op, t, val = "".join(d.get("op",list())), "".join(d.get("t",list())), "".join(d.get("v",list())).strip()[:60]
             if op == "block":
                 if t == "ip" and val and val not in x["ban_ip"]: x["ban_ip"].append(val)
                 elif t == "dev" and val and val not in x["ban_dev"]: x["ban_dev"].append(val)
@@ -153,25 +173,28 @@ class H(BaseHTTPRequestHandler):
             elif op == "maint": x["maint"] = not x.get("maint", False)
             save(x); self.send(b"ok", raw=True, save_ck=True)
 
-    def owner_view(self):
+    def owner_view(self, set_tk=False):
         x = load(self.headers.get('Cookie', ''))
         m_txt = "🟢 Maint: ON" if x.get("maint") else "🚧 Maint: OFF"
         ls_items = []
         for l in x["l"][:20]:
-            map_url = f"https://google.com{l.get('lat',0)},{l.get('lon',0)}" if l.get("lat") and l.get("lat") != "0" else f"https://google.com{l.get('loc','')}"
-            btns = f"\x3ca href='{map_url}' target='_blank' class='sm' style='background:#0284c7'\x3e📍 Map\x3c/a\x3e \x3cbutton type='button' onclick=\"act('block','ip','{l['ip']}')\" class='sm' style='background:#ef4444'\x3eBan\x3c/button\x3e \x3cbutton type='button' onclick=\"act('block','dev','{l['d']}')\" class='sm' style='background:#f97316'\x3eKick\x3c/button\x3e"
-            ls_items.append(f"\x3cdiv class='row'\x3e\x3cdiv\x3e\x3cb\x3e{l['ip']}\x3c/b\x3e | \x3cspan style='color:#22d3ee'\x3e{l.get('loc','🌐')}\x3c/span\x3e \x3csmall style='color:#64748b'\x3e({l['t']})\x3c/small\x3e\x3cbr\x3e\x3csmall style='color:#4ade80'\x3e{l['d']}\x3c/small\x3e\x3c/div\x3e\x3cdiv style='display:flex;gap:4px'\x3e{btns}\x3c/div\x3e\x3c/div\x3e")
+            lat, lon = esc(l.get('lat','0')), esc(l.get('lon','0'))
+            map_url = f"https://google.com{lat},{lon}" if lat and lat != "0" else f"https://google.com{quote(l.get('loc',''))}"
+            eip, edev = esc(l['ip']), esc(l['d'])
+            btns = f"\x3ca href='{map_url}' target='_blank' rel='noopener' class='sm' style='background:#0284c7'\x3e📍 Map\x3c/a\x3e \x3cbutton type='button' onclick=\"act('block','ip','{eip}','{TOKEN}')\" class='sm' style='background:#ef4444'\x3eBan\x3c/button\x3e \x3cbutton type='button' onclick=\"act('block','dev','{edev}','{TOKEN}')\" class='sm' style='background:#f97316'\x3eKick\x3c/button\x3e"
+            ls_items.append(f"\x3cdiv class='row'\x3e\x3cdiv\x3e\x3cb\x3e{eip}\x3c/b\x3e | \x3cspan style='color:#22d3ee'\x3e{esc(l.get('loc','🌐'))}\x3c/span\x3e \x3csmall style='color:#64748b'\x3e({esc(l['t'])})\x3c/small\x3e\x3cbr\x3e\x3csmall style='color:#4ade80'\x3e{edev}\x3c/small\x3e\x3c/div\x3e\x3cdiv style='display:flex;gap:4px'\x3e{btns}\x3c/div\x3e\x3c/div\x3e")
         ls = "".join(ls_items) or "\x3cp style='color:#64748b;font-size:12px;text-align:center'\x3eNo logs\x3c/p\x3e"
-        b_ips = "".join([f"\x3cdiv class='row'\x3e\x3cspan style='color:#f87171'\x3e🌐 {i}\x3c/span\x3e\x3cbutton type='button' onclick=\"act('allow','ip','{i}')\" class='sm' style='background:#22c55e'\x3eUnban\x3c/button\x3e\x3c/div\x3e" for i in x["ban_ip"]])
-        b_devs = "".join([f"\x3cdiv class='row'\x3e\x3cspan style='color:#fb923c'\x3e📱 {dv}\x3c/span\x3e\x3cbutton type='button' onclick=\"act('allow','dev','{dv}')\" class='sm' style='background:#22c55e'\x3eUnkick\x3c/button\x3e\x3c/div\x3e" for dv in x["ban_dev"]])
+        b_ips = "".join([f"\x3cdiv class='row'\x3e\x3cspan style='color:#f87171'\x3e🌐 {esc(i)}\x3c/span\x3e\x3cbutton type='button' onclick=\"act('allow','ip','{esc(i)}','{TOKEN}')\" class='sm' style='background:#22c55e'\x3eUnban\x3c/button\x3e\x3c/div\x3e" for i in x["ban_ip"]])
+        b_devs = "".join([f"\x3cdiv class='row'\x3e\x3cspan style='color:#fb923c'\x3e📱 {esc(dv)}\x3c/span\x3e\x3cbutton type='button' onclick=\"act('allow','dev','{esc(dv)}','{TOKEN}')\" class='sm' style='background:#22c55e'\x3eUnkick\x3c/button\x3e\x3c/div\x3e" for dv in x["ban_dev"]])
         bans = f"\x3cdiv class='sec'\x3e\x3cdiv class='sec-t'\x3e🚫 Blocked\x3c/div\x3e{b_ips}{b_devs}\x3c/div\x3e" if (b_ips or b_devs) else ""
         rf = "\x3cform id='rf_form' method='POST' action='/owner' style='display:none'\x3e\x3cinput name='u' value='admin'\x3e\x3cinput name='p' value='iyed top'\x3e\x3cinput name='nolog' value='1'\x3e\x3c/form\x3e"
-        body = f"\x3cdiv class='c' style='border-color:rgba(250,204,21,.4)'\x3e{rf}\x3cdiv class='top'\x3e\x3cspan class='logo'\x3e👑 DASHBOARD\x3c/span\x3e\x3ca href='/' class='vip' style='background:#1e293b;color:#fff;animation:none'\x3e🏠 HOME\x3c/a\x3e\x3c/div\x3e\x3cdiv style='display:flex;gap:6px'\x3e\x3cbutton type='button' onclick=\"act('maint','','')\" class='b g' style='margin:0;color:#facc15'\x3e{m_txt}\x3c/button\x3e\x3cbutton type='button' onclick=\"act('clear','','')\" class='b g' style='margin:0;color:#f87171'\x3e🗑️ Clear Logs\x3c/button\x3e\x3c/div\x3e\x3cdiv class='sec'\x3e\x3cdiv class='sec-t'\x3e📢 Settings & News\x3c/div\x3e\x3cform method='POST' action='/set_cfg'\x3e\x3cinput name='title' value='{x.get('title','')}' placeholder='Title'\x3e\x3cinput name='news' value='{x.get('news','')}' placeholder='Breaking News...'\x3e\x3cdiv style='display:flex;gap:6px;margin-top:6px'\x3e\x3cbutton name='act_btn' value='pub' class='b' style='margin:0;padding:9px;font-size:12px'\x3ePublish\x3c/button\x3e\x3cbutton name='act_btn' value='del' class='b g' style='margin:0;color:#f87171'\x3eRemove\x3c/button\x3e\x3c/div\x3e\x3c/form\x3e\x3c/div\x3e\x3cdiv class='sec'\x3e\x3cdiv class='sec-t'\x3e📋 Visitor Logs\x3c/div\x3e{ls}\x3c/div\x3e{bans}\x3c/div\x3e"
-        self.send(wrap("Dashboard", body), save_ck=True)
+        body = f"\x3cdiv class='c' style='border-color:rgba(250,204,21,.4)'\x3e{rf}\x3cdiv class='top'\x3e\x3cspan class='logo'\x3e👑 DASHBOARD\x3c/span\x3e\x3ca href='/' class='vip' style='background:#1e293b;color:#fff;animation:none'\x3e🏠 HOME\x3c/a\x3e\x3c/div\x3e\x3cdiv style='display:flex;gap:6px'\x3e\x3cbutton type='button' onclick=\"act('maint','','','{TOKEN}')\" class='b g' style='margin:0;color:#facc15'\x3e{m_txt}\x3c/button\x3e\x3cbutton type='button' onclick=\"act('clear','','','{TOKEN}')\" class='b g' style='margin:0;color:#f87171'\x3e🗑️ Clear Logs\x3c/button\x3e\x3c/div\x3e\x3cdiv class='sec'\x3e\x3cdiv class='sec-t'\x3e📢 Settings & News\x3c/div\x3e\x3cform method='POST' action='/set_cfg'\x3e\x3cinput type='hidden' name='tk' value='{TOKEN}'\x3e\x3cinput name='title' value='{esc(x.get('title',''))}' placeholder='Title'\x3e\x3cinput name='news' value='{esc(x.get('news',''))}' placeholder='Breaking News...'\x3e\x3cdiv style='display:flex;gap:6px;margin-top:6px'\x3e\x3cbutton name='act_btn' value='pub' class='b' style='margin:0;padding:9px;font-size:12px'\x3ePublish\x3c/button\x3e\x3cbutton name='act_btn' value='del' class='b g' style='margin:0;color:#f87171'\x3eRemove\x3c/button\x3e\x3c/div\x3e\x3c/form\x3e\x3c/div\x3e\x3cdiv class='sec'\x3e\x3cdiv class='sec-t'\x3e📋 Visitor Logs\x3c/div\x3e{ls}\x3c/div\x3e{bans}\x3c/div\x3e"
+        self.send(wrap("Dashboard", body), save_ck=True, set_tk=set_tk)
 
-    def send(self, c, raw=False, save_ck=False):
+    def send(self, c, raw=False, save_ck=False, set_tk=False):
         self.send_response(200); self.send_header("Content-type","text/plain" if raw else "text/html;charset=utf-8"); self.send_header("Cache-Control","no-store, no-cache, must-revalidate")
-        if save_ck: self.send_header("Set-Cookie", f"iyed_bans={quote(json.dumps({'ip':MEM['ban_ip'],'dev':MEM['ban_dev']}))}; Path=/; Max-Age=31536000")
+        if save_ck: self.send_header("Set-Cookie", f"iyed_bans={quote(json.dumps({'ip':MEM['ban_ip'],'dev':MEM['ban_dev']}))}; Path=/; Max-Age=31536000; SameSite=Strict")
+        if set_tk: self.send_header("Set-Cookie", f"iyed_tk={TOKEN}; Path=/; HttpOnly; SameSite=Strict")
         self.end_headers(); self.wfile.write(c if raw else c.encode())
     def log_message(self, *a): pass
 
