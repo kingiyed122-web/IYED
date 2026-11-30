@@ -96,6 +96,15 @@ class H(BaseHTTPRequestHandler):
         ck = self.headers.get('Cookie', '')
         return (tk == TOKEN) or (f"iyed_tk={TOKEN}" in ck)
 
+    def is_locked(self, ip):
+        rec = FAILS.get(ip)
+        if not rec: return 0
+        if rec[0] >= 3:
+            rem = int(300 - (time.time() - rec[1]))
+            if rem > 0: return rem
+            FAILS.pop(ip, None)
+        return 0
+
     def do_GET(self):
         ua, ck = self.headers.get('User-Agent', ''), self.headers.get('Cookie', '')
         x, ip, dev = load(ck), self.vip_ip(), get_dev(ua)
@@ -112,6 +121,9 @@ class H(BaseHTTPRequestHandler):
         if self.path == "/owner":
             if self.is_auth():
                 self.owner_view(); return
+            rem = self.is_locked(ip)
+            if rem > 0:
+                self.send(wrap("Locked", f"\x3cdiv class='c' style='text-align:center;border-color:#ef4444'\x3e\x3ch2 style='color:#ef4444'\x3e🔒 LOCKED\x3c/h2\x3e\x3cp style='color:#94a3b8;font-size:12px;margin:8px 0'\x3e3 failed attempts. Try again in {rem}s.\x3c/p\x3e\x3ca href='/' class='b g'\x3e🏠 Home\x3c/a\x3e\x3c/div\x3e")); return
             ob = "\x3cdiv class='c' style='border-color:rgba(250,204,21,.4)'\x3e\x3cdiv class='top'\x3e\x3cspan class='logo'\x3e👑 OWNER\x3c/span\x3e\x3ca href='/' class='vip' style='background:#1e293b;color:#fff;animation:none'\x3e← BACK\x3c/a\x3e\x3c/div\x3e\x3cform method='POST' action='/owner'\x3e\x3cinput name='u' placeholder='Username' required\x3e\x3cinput type='password' name='p' placeholder='Password' required\x3e\x3cbutton class='b' style='background:linear-gradient(135deg,#f59e0b,#eab308);color:#030712'\x3eUNLOCK\x3c/button\x3e\x3c/form\x3e\x3c/div\x3e"
             self.send(wrap("Owner", ob))
         elif self.path.startswith("/ping"): self.send_response(200); self.send_header("Cache-Control","no-store"); self.end_headers(); self.wfile.write(b"1")
@@ -140,18 +152,23 @@ class H(BaseHTTPRequestHandler):
             res = b"RESTRICTED" if self.is_banned(ip, final_dev) else b"ok"
             self.send_response(200); self.end_headers(); self.wfile.write(res)
         elif self.path == "/owner":
-            now = time.time()
-            f_rec = FAILS.get(ip, [0, 0])
-            if f_rec[0] >= 5 and now - f_rec[1] < 300:
-                self.send(wrap("Locked", "\x3cdiv class='c' style='text-align:center'\x3e\x3cp style='color:#ef4444'\x3eToo many attempts. Try in 5m.\x3c/p\x3e\x3c/div\x3e")); return
+            rem = self.is_locked(ip)
+            if rem > 0:
+                self.send(wrap("Locked", f"\x3cdiv class='c' style='text-align:center;border-color:#ef4444'\x3e\x3ch2 style='color:#ef4444'\x3e🔒 LOCKED\x3c/h2\x3e\x3cp style='color:#94a3b8;font-size:12px;margin:8px 0'\x3e3 failed attempts. Try again in {rem}s.\x3c/p\x3e\x3ca href='/' class='b g'\x3e🏠 Home\x3c/a\x3e\x3c/div\x3e")); return
             u, p = "".join(d.get("u",list())).strip(), "".join(d.get("p",list())).strip()
             if u == "admin" and p == "iyed top":
                 FAILS.pop(ip, None)
                 if "".join(d.get("nolog",list())) != "1": log(ip, dev, "Owner")
                 self.owner_view(set_tk=True)
             else:
-                FAILS[ip] = [f_rec[0] + 1, now]
-                self.send(wrap("Error", "\x3cdiv class='c' style='text-align:center'\x3e\x3cp style='color:#ef4444;margin-bottom:10px'\x3eInvalid Login\x3c/p\x3e\x3ca href='/owner' class='b g'\x3eRetry\x3c/a\x3e\x3c/div\x3e"))
+                cnt = (FAILS.get(ip)[0] if ip in FAILS else 0) + 1
+                FAILS[ip] = [cnt, time.time()]
+                if cnt >= 3:
+                    log(ip, dev, "Auto-Locked (3 Fails)")
+                    self.send(wrap("Locked", "\x3cdiv class='c' style='text-align:center;border-color:#ef4444'\x3e\x3ch2 style='color:#ef4444'\x3e🔒 LOCKED 5 MIN\x3c/h2\x3e\x3cp style='color:#94a3b8;font-size:12px;margin:8px 0'\x3e3 failed attempts. Blocked for 5 minutes.\x3c/p\x3e\x3ca href='/' class='b g'\x3e🏠 Home\x3c/a\x3e\x3c/div\x3e"))
+                else:
+                    left = 3 - cnt
+                    self.send(wrap("Error", f"\x3cdiv class='c' style='text-align:center'\x3e\x3cp style='color:#ef4444;margin-bottom:10px'\x3eInvalid Login ({left} attempts left)\x3c/p\x3e\x3ca href='/owner' class='b g'\x3eRetry\x3c/a\x3e\x3c/div\x3e"))
         elif self.path == "/set_cfg":
             if not self.is_auth("".join(d.get("tk",list()))): self.send_response(403); self.end_headers(); return
             if "".join(d.get("act_btn",list())).strip() == "del": x["news"] = ""
@@ -193,6 +210,7 @@ class H(BaseHTTPRequestHandler):
 
     def send(self, c, raw=False, save_ck=False, set_tk=False):
         self.send_response(200); self.send_header("Content-type","text/plain" if raw else "text/html;charset=utf-8"); self.send_header("Cache-Control","no-store, no-cache, must-revalidate")
+        self.send_header("X-Frame-Options","DENY"); self.send_header("X-Content-Type-Options","nosniff")
         if save_ck: self.send_header("Set-Cookie", f"iyed_bans={quote(json.dumps({'ip':MEM['ban_ip'],'dev':MEM['ban_dev']}))}; Path=/; Max-Age=31536000; SameSite=Strict")
         if set_tk: self.send_header("Set-Cookie", f"iyed_tk={TOKEN}; Path=/; HttpOnly; SameSite=Strict")
         self.end_headers(); self.wfile.write(c if raw else c.encode())
