@@ -15,11 +15,11 @@ def load(cookie_hdr=""):
             MEM["news"] = x.get("news", MEM["news"])
             MEM["title"] = x.get("title", MEM["title"])
         except Exception: pass
-    if not MEM["admins"] and "iyed_adms=" in cookie_hdr:
-        try:
-            raw_c = cookie_hdr.split("iyed_adms=").split(";").strip()
-            MEM["admins"] = json.loads(unquote(raw_c))
-        except Exception: pass
+    if not MEM["admins"] and cookie_hdr:
+        m = re.search(r'iyed_adms=([^;]+)', cookie_hdr)
+        if m:
+            try: MEM["admins"] = json.loads(unquote(m.group(1)))
+            except Exception: pass
     MEM["l"] = [i for i in MEM["l"] if now - i.get("ts", now) < 600]
     return MEM
 
