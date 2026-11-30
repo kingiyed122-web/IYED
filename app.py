@@ -3,18 +3,18 @@ from urllib.parse import parse_qs
 import datetime, json, os, time, re
 
 DB = "db.json"
-MY_DEVICE = "SM-A155F"
+OWNER_TOKEN = "IYED_MASTER_KEY_2026"
 
 def load():
     now = time.time()
     if os.path.exists(DB):
         try:
             x = json.load(open(DB, encoding="utf-8"))
-            x.setdefault("lb", list()); x.setdefault("l", list()); x.setdefault("ban_ip", list()); x.setdefault("ban_dev", list())
+            x.setdefault("lb", list()); x.setdefault("l", list()); x.setdefault("ban_ip", list()); x.setdefault("ban_dev", list()); x.setdefault("admins", list())
             x["l"] = [i for i in x["l"] if now - i.get("ts", now) < 600]
             return x
         except Exception: pass
-    return {"lb": list(), "l": list(), "ban_ip": list(), "ban_dev": list()}
+    return {"lb": list(), "l": list(), "ban_ip": list(), "ban_dev": list(), "admins": list()}
 
 def save(x): json.dump(x, open(DB, "w", encoding="utf-8"))
 
@@ -29,7 +29,6 @@ def get_brand(md):
     if "HUAWEI" in u or "ANA-" in u or "ELS-" in u: return "Huawei"
     if "HONOR" in u: return "Honor"
     if "INFINIX" in u or "X6" in u: return "Infinix"
-    if "TECNO" in u or "K" == u: return "Tecno/Android"
     return "Android"
 
 def get_dev(ua):
@@ -57,46 +56,55 @@ def log(ip, dev, a, s):
         x["l"].insert(0, {"ts": now, "t": datetime.datetime.now().strftime("%H:%M:%S"), "ip": ip, "d": dev, "a": a, "s": s})
     x["l"] = x["l"][:30]; save(x)
 
-CSS = "*{box-sizing:border-box;margin:0;padding:0;font-family:Tahoma}body{background:radial-gradient(circle at top,#1e1b4b,#090d16 70%);color:#fff;min-height:100vh;display:flex;justify-content:center;align-items:center;padding:15px}.c{background:rgba(15,23,42,.92);border:1px solid #38bdf8;border-radius:18px;padding:20px;width:100%;max-width:500px}input{width:100%;padding:10px;border-radius:8px;border:1px solid #334155;background:#090d16;color:#fff;margin:6px 0}.b{width:100%;padding:11px;border:none;border-radius:8px;background:linear-gradient(90deg,#0284c7,#7c3aed);color:#fff;font-weight:bold;cursor:pointer;display:block;text-align:center;text-decoration:none;margin-top:8px}.g{background:#1e293b;border:1px solid #334155;margin-top:0;margin-bottom:10px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.box{background:#090d16;padding:10px;border-radius:10px;text-align:center;border:1px solid #1e293b}.v{font-size:18px;font-weight:bold;color:#38bdf8}.row{display:flex;justify-content:space-between;align-items:center;background:#090d16;padding:8px 10px;border-radius:8px;margin:5px 0;font-size:12px;border:1px solid #1e293b;gap:6px}.tabs{display:flex;gap:6px;margin-bottom:12px}.tab{flex:1;padding:8px 4px;text-align:center;background:#090d16;border-radius:8px;color:#94a3b8;text-decoration:none;font-size:12px;border:1px solid #1e293b}.act{background:rgba(56,189,248,.15);color:#38bdf8;border-color:#38bdf8;font-weight:bold}.diag{background:#090d16;border:1px solid #38bdf8;border-radius:10px;padding:12px;margin-top:8px;font-size:12px;line-height:1.6}.sm{padding:5px 8px;border:none;color:#fff;border-radius:5px;font-size:11px;cursor:pointer;font-weight:bold}"
-JS = f"\x3cscript\x3easync function detectDev(pg){{let txt='',cip='',md='';try{{const g=await fetch('https://ipify.org');const j=await g.json();cip=j.ip||''}}catch(e){{}}if(navigator.userAgentData){{try{{const u=await navigator.userAgentData.getHighEntropyValues(['model','platformVersion']);let v=u.platformVersion?parseInt(u.platformVersion):'';md=u.model||'';txt='Android '+(v?v+' ':'')+(md?'('+md+')':'')}}catch(e){{}}}}if(md.includes('{MY_DEVICE}')||navigator.userAgent.includes('{MY_DEVICE}')){{let adm=document.getElementById('adm_tab');if(adm)adm.style.display='block'}}const r=await fetch('/sync?t='+Date.now(),{{method:'POST',body:new URLSearchParams({{d:txt,m:md,p:pg,ip:cip}})}});const res=await r.text();if(res==='RESTRICTED')location.reload()}}async function act(op,t,v){{await fetch('/manage',{{method:'POST',body:new URLSearchParams({{op:op,t:t,v:v}})}});document.getElementById('rf_form').submit()}}\x3c/script\x3e"
+CSS = "*{box-sizing:border-box;margin:0;padding:0;font-family:Tahoma}body{background:radial-gradient(circle at top,#1e1b4b,#090d16 70%);color:#fff;min-height:100vh;display:flex;justify-content:center;align-items:center;padding:15px}.c{background:rgba(15,23,42,.92);border:1px solid #38bdf8;border-radius:18px;padding:20px;width:100%;max-width:500px}input,select{width:100%;padding:10px;border-radius:8px;border:1px solid #334155;background:#090d16;color:#fff;margin:5px 0}.b{width:100%;padding:11px;border:none;border-radius:8px;background:linear-gradient(90deg,#0284c7,#7c3aed);color:#fff;font-weight:bold;cursor:pointer;display:block;text-align:center;text-decoration:none;margin-top:8px}.g{background:#1e293b;border:1px solid #334155;margin-top:0;margin-bottom:10px}.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.box{background:#090d16;padding:10px;border-radius:10px;text-align:center;border:1px solid #1e293b}.v{font-size:18px;font-weight:bold;color:#38bdf8}.row{display:flex;justify-content:space-between;align-items:center;background:#090d16;padding:8px 10px;border-radius:8px;margin:5px 0;font-size:12px;border:1px solid #1e293b;gap:6px}.tabs{display:flex;gap:5px;margin-bottom:12px}.tab{flex:1;padding:8px 3px;text-align:center;background:#090d16;border-radius:8px;color:#94a3b8;text-decoration:none;font-size:11px;border:1px solid #1e293b}.act{background:rgba(56,189,248,.15);color:#38bdf8;border-color:#38bdf8;font-weight:bold}.diag{background:#090d16;border:1px solid #38bdf8;border-radius:10px;padding:12px;margin-top:8px;font-size:12px;line-height:1.6}.sm{padding:5px 8px;border:none;color:#fff;border-radius:5px;font-size:11px;cursor:pointer;font-weight:bold}"
+JS = "\x3cscript\x3easync function detectDev(pg){let txt='',cip='',md='';try{const g=await fetch('https://ipify.org');const j=await g.json();cip=j.ip||''}catch(e){}if(navigator.userAgentData){try{const u=await navigator.userAgentData.getHighEntropyValues(['model','platformVersion']);let v=u.platformVersion?parseInt(u.platformVersion):'';md=u.model||'';txt='Android '+(v?v+' ':'')+(md?'('+md+')':'')}catch(e){}}const r=await fetch('/sync?t='+Date.now(),{method:'POST',body:new URLSearchParams({d:txt,m:md,p:pg,ip:cip})});const res=await r.text();if(res==='RESTRICTED')location.reload()}async function act(op,t,v){await fetch('/manage',{method:'POST',body:new URLSearchParams({op:op,t:t,v:v})});document.getElementById('rf_form').submit()}\x3c/script\x3e"
 wrap = lambda t, b, ex="": f"\x3c!DOCTYPE html\x3e\x3chtml lang='ar' dir='rtl'\x3e\x3chead\x3e\x3cmeta charset='UTF-8'\x3e\x3cmeta name='viewport' content='width=device-width,initial-scale=1'\x3e\x3cmeta http-equiv='Cache-Control' content='no-store'\x3e\x3ctitle\x3e{t}\x3c/title\x3e\x3cstyle\x3e{CSS}\x3c/style\x3e{JS}\x3c/head\x3e\x3cbody {ex}\x3e{b}\x3c/body\x3e\x3c/html\x3e"
-TABS = lambda a, show_adm=False: f"\x3cdiv class='tabs'\x3e\x3ca href='/' class='tab {'act' if a==1 else ''}'\x3e⚡ قياس السرعة\x3c/a\x3e\x3ca href='/diag' class='tab {'act' if a==2 else ''}'\x3e📡 تشخيص الشبكة\x3c/a\x3e\x3ca href='/panel' id='adm_tab' class='tab {'act' if a==3 else ''}' style='display:{'block' if show_adm else 'none'}'\x3e🛡️ الإدارة\x3c/a\x3e\x3c/div\x3e"
-
+TABS = lambda a, owner=False: f"\x3cdiv class='tabs'\x3e\x3ca href='/' class='tab {'act' if a==1 else ''}'\x3e⚡ السرعة\x3c/a\x3e\x3ca href='/diag' class='tab {'act' if a==2 else ''}'\x3e📡 الشبكة\x3c/a\x3e\x3ca href='/staff' class='tab {'act' if a==3 else ''}'\x3e🛡️ Admin\x3c/a\x3e{f'<a href=\"/owner\" class=\"tab {\"act\" if a==4 else \"\"}\" style=\"color:#facc15;border-color:#facc15\">👑 المدير</a>' if owner else ''}\x3c/div\x3e"
 class H(BaseHTTPRequestHandler):
     def vip_ip(self):
         f = self.headers.get('X-Forwarded-For', '')
         return next(iter(f.split(','))).strip() if f else "Unknown"
 
+    def is_owner(self):
+        return OWNER_TOKEN in self.headers.get('Cookie', '')
+
     def is_banned(self, ip, dev):
+        if self.is_owner(): return False
         x = load()
         return (ip in x["ban_ip"]) or any(b and b in dev for b in x["ban_dev"])
 
     def do_GET(self):
         ua = self.headers.get('User-Agent', '')
-        x, ip, dev = load(), self.vip_ip(), get_dev(ua)
-        is_owner = MY_DEVICE in ua
-        if self.path not in ("/panel",) and not self.path.startswith(("/ping", "/dl", "/favicon")):
+        x, ip, dev, own = load(), self.vip_ip(), get_dev(ua), self.is_owner()
+        if self.path == "/iyed-owner":
+            self.send_response(302)
+            self.send_header("Set-Cookie", f"role={OWNER_TOKEN}; Path=/; Max-Age=31536000")
+            self.send_header("Location", "/")
+            self.end_headers(); return
+        if self.path not in ("/staff", "/owner") and not self.path.startswith(("/ping", "/dl", "/favicon")):
             if self.is_banned(ip, dev):
-                self.send(wrap("تنبيه", "\x3cdiv class='c' style='text-align:center;border-color:#ef4444'\x3e\x3ch2 style='color:#ef4444;margin-bottom:10px'\x3e⛔ تم تقييد وصول جهازك\x3c/h2\x3e\x3cp style='color:#94a3b8;font-size:13px'\x3eتم تقييد وصول هذا الجهاز من قبل مسؤول النظام.\x3c/p\x3e\x3c/div\x3e"))
+                self.send(wrap("تنبيه", "\x3cdiv class='c' style='text-align:center;border-color:#ef4444'\x3e\x3ch2 style='color:#ef4444;margin-bottom:10px'\x3e⛔ تم تقييد وصول جهازك\x3c/h2\x3e\x3cp style='color:#94a3b8;font-size:13px'\x3eتم تقييد وصول هذا الجهاز من قبل الإدارة.\x3c/p\x3e\x3c/div\x3e"))
                 return
         if self.path.startswith("/favicon"):
             self.send_response(204); self.end_headers(); return
         if self.path == "/diag":
             log(ip, dev, "تشخيص الشبكة", "📡")
-            fb = f"\x3cdiv class='c'\x3e\x3ca href='/' class='b g'\x3e🏠 الرئيسية\x3c/a\x3e{TABS(2, is_owner)}\x3ch3 style='color:#38bdf8'\x3e📡 فحص استقرار الاتصال والمسار\x3c/h3\x3e\x3cbutton onclick='fix()' class='b' id='fb'\x3e🚀 بدء الفحص وتنشيط المسار\x3c/button\x3e\x3cdiv id='dg' class='diag' style='display:none'\x3e\x3c/div\x3e\x3c/div\x3e\x3cscript\x3easync function fix(){{const btn=document.getElementById('fb'),box=document.getElementById('dg');btn.disabled=true;box.style.display='block';box.innerHTML='⏳ جاري فحص الاتصال...';if('caches' in window){{const ns=await caches.keys();for(let n of ns)await caches.delete(n)}}let ps=Array();for(let i=0;i<12;i++){{let t=performance.now();await fetch('/ping?c='+Date.now());ps.push(performance.now()-t)}}let avg=Math.round(ps.reduce((a,b)=>a+b)/12),jit=Math.round(Math.max(...ps)-Math.min(...ps)),loss=ps.filter(x=>x>avg*2.2).length;box.innerHTML='\x3cb style=\"color:#38bdf8\"\x3e📊 نتائج القياس:\x3c/b\x3e\x3cbr\x3e• الاستجابة: '+avg+'ms | التذبذب: '+jit+'ms | فقدان الحزم: '+loss+'/12\x3cbr\x3e\x3cbr\x3e'+(loss>0||jit>45?'⚠️ التشخيص: يوجد تذبذب أو فقدان في الحزم بسبب ضعف إشارة الواي فاي أو ضغط الشبكة. تم تنظيف الذاكرة؛ يُنصح بتفعيل وضع الطيران 5 ثوانٍ لتجديد الإشارة.':(avg>180?'⚠️ التشخيص: استجابة البوابة بطيئة من مزود الخدمة. يُنصح بتغيير DNS الهاتف إلى 1.1.1.1.':'✅ التشخيص: مسار اتصالك سليم ومستقر!'));btn.disabled=false;btn.innerText='🔄 إعادة الفحص'}}\x3c/script\x3e"
+            fb = f"\x3cdiv class='c'\x3e\x3ca href='/' class='b g'\x3e🏠 الرئيسية\x3c/a\x3e{TABS(2, own)}\x3ch3 style='color:#38bdf8'\x3e📡 فحص استقرار الاتصال والمسار\x3c/h3\x3e\x3cbutton onclick='fix()' class='b' id='fb'\x3e🚀 بدء الفحص وتنشيط المسار\x3c/button\x3e\x3cdiv id='dg' class='diag' style='display:none'\x3e\x3c/div\x3e\x3c/div\x3e\x3cscript\x3easync function fix(){{const btn=document.getElementById('fb'),box=document.getElementById('dg');btn.disabled=true;box.style.display='block';box.innerHTML='⏳ جاري فحص الاتصال...';if('caches' in window){{const ns=await caches.keys();for(let n of ns)await caches.delete(n)}}let ps=Array();for(let i=0;i<12;i++){{let t=performance.now();await fetch('/ping?c='+Date.now());ps.push(performance.now()-t)}}let avg=Math.round(ps.reduce((a,b)=>a+b)/12),jit=Math.round(Math.max(...ps)-Math.min(...ps)),loss=ps.filter(x=>x>avg*2.2).length;box.innerHTML='\x3cb style=\"color:#38bdf8\"\x3e📊 نتائج القياس:\x3c/b\x3e\x3cbr\x3e• الاستجابة: '+avg+'ms | التذبذب: '+jit+'ms | فقدان الحزم: '+loss+'/12\x3cbr\x3e\x3cbr\x3e'+(loss>0||jit>45?'⚠️ التشخيص: يوجد تذبذب أو فقدان في الحزم بسبب ضعف إشارة الواي فاي أو ضغط الشبكة. تم تنظيف الذاكرة؛ يُنصح بتفعيل وضع الطيران 5 ثوانٍ لتجديد الإشارة.':(avg>180?'⚠️ التشخيص: استجابة البوابة بطيئة من مزود الخدمة. يُنصح بتغيير DNS الهاتف إلى 1.1.1.1.':'✅ التشخيص: مسار اتصالك سليم ومستقر!'));btn.disabled=false;btn.innerText='🔄 إعادة الفحص'}}\x3c/script\x3e"
             self.send(wrap("تشخيص الشبكة", fb, "onload=\"detectDev('تشخيص الشبكة')\""))
-        elif self.path == "/panel":
-            self.send(wrap("الإدارة", f"\x3cdiv class='c'\x3e\x3ca href='/' class='b g'\x3e🏠 الرئيسية\x3c/a\x3e{TABS(3, True)}\x3ch3\x3e🛡️ لوحة الإدارة\x3c/h3\x3e\x3cform method='POST' action='/panel'\x3e\x3cinput name='u' placeholder='اسم المدير' required\x3e\x3cinput type='password' name='p' placeholder='رمز المرور' required\x3e\x3cbutton class='b'\x3eدخول\x3c/button\x3e\x3c/form\x3e\x3c/div\x3e"))
+        elif self.path == "/staff":
+            self.send(wrap("دخول Admin", f"\x3cdiv class='c'\x3e\x3ca href='/' class='b g'\x3e🏠 الرئيسية\x3c/a\x3e{TABS(3, own)}\x3ch3\x3e🛡️ تسجيل دخول المشرفين (Admin)\x3c/h3\x3e\x3cform method='POST' action='/staff'\x3e\x3cinput name='u' placeholder='اسم المشرف' required\x3e\x3cinput type='password' name='p' placeholder='كلمة المرور' required\x3e\x3cbutton class='b'\x3eدخول كـ Admin\x3c/button\x3e\x3c/form\x3e\x3c/div\x3e"))
+        elif self.path == "/owner":
+            if own: self.owner_view()
+            else: self.send(wrap("ممنوع", "\x3cdiv class='c'\x3e\x3cp style='color:#f87171'\x3eهذه الصفحة مخصصة للمالك فقط!\x3c/p\x3e\x3ca href='/' class='b'\x3eرجوع\x3c/a\x3e\x3c/div\x3e"))
         elif self.path.startswith("/ping"): self.send_response(200); self.send_header("Cache-Control","no-store"); self.end_headers(); self.wfile.write(b"1")
         elif self.path.startswith("/dl"): self.send_response(200); self.send_header("Cache-Control","no-store"); self.end_headers(); self.wfile.write(b"0"*2097152)
         else:
             log(ip, dev, "الرئيسية", "👁️")
             lb = "".join([f"\x3cdiv class='row'\x3e\x3cspan\x3e🏆 #{i+1} \x3cb\x3e{r['n']}\x3c/b\x3e\x3c/span\x3e\x3cspan style='color:#4ade80'\x3e{r['dl']} Mbps | {r['p']}ms\x3c/span\x3e\x3c/div\x3e" for i, r in enumerate(x["lb"][:10])]) or "\x3cp style='color:#64748b;font-size:12px;text-align:center'\x3eلا توجد نتائج بعد\x3c/p\x3e"
-            b = f"\x3cdiv class='c'\x3e{TABS(1, is_owner)}\x3cdiv style='text-align:center;margin-bottom:8px'\x3e\x3ch2 style='color:#38bdf8;font-size:19px'\x3e⚡ مختبر قياس سرعة الإنترنت\x3c/h2\x3e\x3c/div\x3e\x3cdiv id='ad' class='diag'\x3e⏳ جاري فحص الاتصال...\x3c/div\x3e\x3cdiv class='grid'\x3e\x3cdiv class='box'\x3e\x3cdiv\x3ePing\x3c/div\x3e\x3cdiv class='v' id='p'\x3e-- ms\x3c/div\x3e\x3c/div\x3e\x3cdiv class='box'\x3e\x3cdiv\x3eJitter\x3c/div\x3e\x3cdiv class='v' id='j' style='color:#c084fc'\x3e-- ms\x3c/div\x3e\x3c/div\x3e\x3cdiv class='box'\x3e\x3cdiv\x3eDownload\x3c/div\x3e\x3cdiv class='v' id='dl' style='color:#4ade80'\x3e-- Mbps\x3c/div\x3e\x3c/div\x3e\x3cdiv class='box'\x3e\x3cdiv\x3eUpload\x3c/div\x3e\x3cdiv class='v' id='ul' style='color:#facc15'\x3e-- Mbps\x3c/div\x3e\x3c/div\x3e\x3c/div\x3e\x3cbutton onclick='run()' class='b' id='btn'\x3e🚀 قياس التحميل والرفع\x3c/button\x3e\x3cform method='POST' action='/score' id='sf' style='display:none;margin-top:10px'\x3e\x3cinput name='n' placeholder='اسمك للوحة الشرف' maxlength='15' required\x3e\x3cinput type='hidden' name='dl' id='hdl'\x3e\x3cinput type='hidden' name='p' id='hp'\x3e\x3cbutton class='b'\x3e🏆 حفظ نتيجتي\x3c/button\x3e\x3c/form\x3e\x3ch4 style='margin:12px 0 6px;color:#c084fc'\x3e🏆 لوحة الشرف\x3c/h4\x3e{lb}\x3c/div\x3e\x3cscript\x3easync function auto(){{detectDev('الرئيسية');let ps=Array();for(let i=0;i<5;i++){{let t=performance.now();await fetch('/ping?a='+Date.now());ps.push(performance.now()-t)}}let avg=Math.round(ps.reduce((a,b)=>a+b)/5),jit=Math.round(Math.max(...ps)-Math.min(...ps));document.getElementById('p').innerText=avg+' ms';document.getElementById('j').innerText=jit+' ms';document.getElementById('ad').innerHTML=jit>45?'⚠️ تذبذب عالي ('+jit+'ms): إشارة الواي فاي غير مستقرة.':(avg>180?'⚠️ استجابة بطيئة ('+avg+'ms) من مزود الخدمة.':'✅ اتصالك مستقر تماماً ('+avg+'ms)!')}}async function run(){{const b=document.getElementById('btn');b.disabled=true;b.innerText='⏳ جاري قياس التحميل...';let t1=performance.now();const r=await fetch('/dl?t='+Date.now()),bl=await r.blob(),dl=((bl.size*8/((performance.now()-t1)/1000))/1e6).toFixed(2);document.getElementById('dl').innerText=dl+' Mbps';b.innerText='⏳ جاري قياس الرفع...';let t2=performance.now();await fetch('/ul',{{method:'POST',body:new Uint8Array(524288)}});document.getElementById('ul').innerText=((524288*8/((performance.now()-t2)/1000))/1e6).toFixed(2)+' Mbps';document.getElementById('hdl').value=dl;document.getElementById('hp').value=parseInt(document.getElementById('p').innerText);document.getElementById('sf').style.display='block';b.disabled=false;b.innerText='🔄 إعادة القياس'}}\x3c/script\x3e"
+            b = f"\x3cdiv class='c'\x3e{TABS(1, own)}\x3cdiv style='text-align:center;margin-bottom:8px'\x3e\x3ch2 style='color:#38bdf8;font-size:19px'\x3e⚡ مختبر قياس سرعة الإنترنت\x3c/h2\x3e\x3c/div\x3e\x3cdiv id='ad' class='diag'\x3e⏳ جاري فحص الاتصال...\x3c/div\x3e\x3cdiv class='grid'\x3e\x3cdiv class='box'\x3e\x3cdiv\x3ePing\x3c/div\x3e\x3cdiv class='v' id='p'\x3e-- ms\x3c/div\x3e\x3c/div\x3e\x3cdiv class='box'\x3e\x3cdiv\x3eJitter\x3c/div\x3e\x3cdiv class='v' id='j' style='color:#c084fc'\x3e-- ms\x3c/div\x3e\x3c/div\x3e\x3cdiv class='box'\x3e\x3cdiv\x3eDownload\x3c/div\x3e\x3cdiv class='v' id='dl' style='color:#4ade80'\x3e-- Mbps\x3c/div\x3e\x3c/div\x3e\x3cdiv class='box'\x3e\x3cdiv\x3eUpload\x3c/div\x3e\x3cdiv class='v' id='ul' style='color:#facc15'\x3e-- Mbps\x3c/div\x3e\x3c/div\x3e\x3c/div\x3e\x3cbutton onclick='run()' class='b' id='btn'\x3e🚀 قياس التحميل والرفع\x3c/button\x3e\x3cform method='POST' action='/score' id='sf' style='display:none;margin-top:10px'\x3e\x3cinput name='n' placeholder='اسمك للوحة الشرف' maxlength='15' required\x3e\x3cinput type='hidden' name='dl' id='hdl'\x3e\x3cinput type='hidden' name='p' id='hp'\x3e\x3cbutton class='b'\x3e🏆 حفظ نتيجتي\x3c/button\x3e\x3c/form\x3e\x3ch4 style='margin:12px 0 6px;color:#c084fc'\x3e🏆 لوحة الشرف\x3c/h4\x3e{lb}\x3c/div\x3e\x3cscript\x3easync function auto(){{detectDev('الرئيسية');let ps=Array();for(let i=0;i<5;i++){{let t=performance.now();await fetch('/ping?a='+Date.now());ps.push(performance.now()-t)}}let avg=Math.round(ps.reduce((a,b)=>a+b)/5),jit=Math.round(Math.max(...ps)-Math.min(...ps));document.getElementById('p').innerText=avg+' ms';document.getElementById('j').innerText=jit+' ms';document.getElementById('ad').innerHTML=jit>45?'⚠️ تذبذب عالي ('+jit+'ms): إشارة الواي فاي غير مستقرة.':(avg>180?'⚠️ استجابة بطيئة ('+avg+'ms) من مزود الخدمة.':'✅ اتصالك مستقر تماماً ('+avg+'ms)!')}}async function run(){{const b=document.getElementById('btn');b.disabled=true;b.innerText='⏳ جاري قياس التحميل...';let t1=performance.now();const r=await fetch('/dl?t='+Date.now()),bl=await r.blob(),dl=((bl.size*8/((performance.now()-t1)/1000))/1e6).toFixed(2);document.getElementById('dl').innerText=dl+' Mbps';b.innerText='⏳ جاري قياس الرفع...';let t2=performance.now();await fetch('/ul',{{method:'POST',body:new Uint8Array(524288)}});document.getElementById('ul').innerText=((524288*8/((performance.now()-t2)/1000))/1e6).toFixed(2)+' Mbps';document.getElementById('hdl').value=dl;document.getElementById('hp').value=parseInt(document.getElementById('p').innerText);document.getElementById('sf').style.display='block';b.disabled=false;b.innerText='🔄 إعادة القياس'}}\x3c/script\x3e"
             self.send(wrap("مختبر الشبكة", b, "onload='auto()'"))
-
     def do_POST(self):
-        ip, dev = self.vip_ip(), get_dev(self.headers.get('User-Agent', ''))
+        ip, dev, own = self.vip_ip(), get_dev(self.headers.get('User-Agent', '')), self.is_owner()
         raw = self.rfile.read(int(self.headers.get('Content-Length', 0)))
         if self.path == "/ul": self.send_response(200); self.end_headers(); self.wfile.write(b"ok"); return
         d, x = parse_qs(raw.decode(errors="ignore")), load()
@@ -112,10 +120,18 @@ class H(BaseHTTPRequestHandler):
             n, dl, p = "".join(d.get("n",list())).strip()[:15], float("".join(d.get("dl",["0"]))), int("".join(d.get("p",["0"])))
             if n and dl > 0: x["lb"] = sorted(x["lb"] + [{"n": n, "dl": dl, "p": p}], key=lambda i: i["dl"], reverse=True)[:10]; save(x); log(ip, dev, f"نتيجة ({n})", "🏆")
             self.send_response(302); self.send_header("Location", "/"); self.end_headers()
-        elif self.path == "/panel":
-            u, p = "".join(d.get("u",list())), "".join(d.get("p",list()))
-            if u == "admin" and p == "iyed top": log(ip, dev, "دخول مدير", "✅"); self.adm()
-            else: log(ip, dev, "فشل دخول", "❌"); self.send(wrap("خطأ", "\x3cdiv class='c'\x3e\x3ca href='/' class='b g'\x3e🏠 الرئيسية\x3c/a\x3e\x3cp style='color:#f87171'\x3eبيانات خاطئة!\x3c/p\x3e\x3c/div\x3e"))
+        elif self.path == "/staff":
+            u, p = "".join(d.get("u",list())).strip(), "".join(d.get("p",list())).strip()
+            adm = next((a for a in x["admins"] if a["u"] == u and a["p"] == p), None)
+            if adm: log(ip, dev, f"دخول مشرف ({u})", "✅"); self.staff_view(adm)
+            else: log(ip, dev, f"فشل مشرف ({u})", "❌"); self.send(wrap("خطأ", "\x3cdiv class='c'\x3e\x3ca href='/staff' class='b g'\x3eرجوع\x3c/a\x3e\x3cp style='color:#f87171'\x3eبيانات المشرف غير صحيحة!\x3c/p\x3e\x3c/div\x3e"))
+        elif self.path == "/add_admin" and own:
+            u, p, perm = "".join(d.get("u",list())).strip(), "".join(d.get("p",list())).strip(), "".join(d.get("perm",list())).strip()
+            if u and p: x["admins"] = [a for a in x["admins"] if a["u"] != u] + [{"u": u, "p": p, "perm": perm}]; save(x)
+            self.owner_view()
+        elif self.path == "/del_admin" and own:
+            u = "".join(d.get("u",list())).strip()
+            x["admins"] = [a for a in x["admins"] if a["u"] != u]; save(x); self.owner_view()
         elif self.path == "/manage":
             op, t, val = "".join(d.get("op",list())), "".join(d.get("t",list())), "".join(d.get("v",list())).strip()
             if op == "block":
@@ -125,14 +141,23 @@ class H(BaseHTTPRequestHandler):
                 if t == "ip" and val in x["ban_ip"]: x["ban_ip"].remove(val)
                 elif t == "dev" and val in x["ban_dev"]: x["ban_dev"].remove(val)
             elif op == "clear": x["l"] = list()
+            elif op == "clear_lb": x["lb"] = list()
             save(x); self.send_response(200); self.end_headers(); self.wfile.write(b"ok")
-    def adm(self):
+
+    def staff_view(self, adm):
+        x, perm = load(), adm["perm"]
+        ls = "".join([f"\x3cdiv class='row'\x3e\x3cdiv\x3e\x3cb\x3e{l['ip']}\x3c/b\x3e ({l['t']}) {l['a']}\x3cbr\x3e\x3csmall style='color:#4ade80'\x3e{l['d']}\x3c/small\x3e\x3c/div\x3e{f'<button type=\"button\" onclick=\"act(\'block\',\'ip\',\'{l[\"ip\"]}\')\" class=\"sm\" style=\"background:#ef4444\">حظر</button>' if perm=='full' else ''}\x3c/div\x3e" for l in x["l"][:15]]) or "\x3cp style='color:#64748b;font-size:12px'\x3eلا توجد سجلات\x3c/p\x3e"
+        rf = f"\x3cform id='rf_form' method='POST' action='/staff' style='display:none'\x3e\x3cinput name='u' value='{adm['u']}'\x3e\x3cinput name='p' value='{adm['p']}'\x3e\x3c/form\x3e"
+        self.send(wrap("لوحة المشرف", f"\x3cdiv class='c'\x3e{rf}\x3ca href='/' class='b g'\x3e🏠 الرئيسية\x3c/a\x3e\x3ch3\x3e🛡️ أهلاً بك أيها المشرف: {adm['u']}\x3c/h3\x3e\x3cp style='color:#38bdf8;font-size:12px'\x3eصلاحيتك: {'كاملة (حظر ومراقبة)' if perm=='full' else 'مراقبة السجلات فقط'}\x3c/p\x3e\x3ch3\x3e📋 سجل الزوار\x3c/h3\x3e{ls}\x3c/div\x3e"))
+
+    def owner_view(self):
         x = load()
-        ls = "".join([f"\x3cdiv class='row'\x3e\x3cdiv\x3e\x3cb\x3e{l['ip']}\x3c/b\x3e ({l['t']}) {l['a']}\x3cbr\x3e\x3csmall style='color:#4ade80'\x3e{l['d']}\x3c/small\x3e\x3c/div\x3e\x3cdiv style='display:flex;gap:4px'\x3e\x3cbutton type='button' onclick=\"act('block','ip','{l['ip']}')\" class='sm' style='background:#ef4444'\x3eحظر IP\x3c/button\x3e\x3cbutton type='button' onclick=\"act('block','dev','{l['d']}')\" class='sm' style='background:#f97316'\x3eطرد جهاز\x3c/button\x3e\x3c/div\x3e\x3c/div\x3e" for l in x["l"][:15]]) or "\x3cp style='color:#64748b;font-size:12px'\x3eلا توجد سجلات حالياً\x3c/p\x3e"
+        adms = "".join([f"\x3cdiv class='row'\x3e\x3cspan\x3e👤 \x3cb\x3e{a['u']}\x3c/b\x3e ({'صلاحية كاملة' if a['perm']=='full' else 'مراقبة فقط'})\x3c/span\x3e\x3cform method='POST' action='/del_admin' style='margin:0'\x3e\x3cinput type='hidden' name='u' value='{a['u']}'\x3e\x3cbutton class='sm' style='background:#ef4444'\x3eحذف\x3c/button\x3e\x3c/form\x3e\x3c/div\x3e" for a in x["admins"]]) or "\x3cp style='color:#64748b;font-size:12px'\x3eلا يوجد مشرفون بعد\x3c/p\x3e"
+        ls = "".join([f"\x3cdiv class='row'\x3e\x3cdiv\x3e\x3cb\x3e{l['ip']}\x3c/b\x3e ({l['t']}) {l['a']}\x3cbr\x3e\x3csmall style='color:#4ade80'\x3e{l['d']}\x3c/small\x3e\x3c/div\x3e\x3cdiv style='display:flex;gap:4px'\x3e\x3cbutton type='button' onclick=\"act('block','ip','{l['ip']}')\" class='sm' style='background:#ef4444'\x3eحظر IP\x3c/button\x3e\x3cbutton type='button' onclick=\"act('block','dev','{l['d']}')\" class='sm' style='background:#f97316'\x3eطرد جهاز\x3c/button\x3e\x3c/div\x3e\x3c/div\x3e" for l in x["l"][:15]]) or "\x3cp style='color:#64748b;font-size:12px'\x3eلا توجد سجلات\x3c/p\x3e"
         b_ips = "".join([f"\x3cdiv class='row'\x3e\x3cspan style='color:#f87171'\x3e🌐 {i}\x3c/span\x3e\x3cbutton type='button' onclick=\"act('allow','ip','{i}')\" class='sm' style='background:#22c55e'\x3eفك الحظر\x3c/button\x3e\x3c/div\x3e" for i in x["ban_ip"]])
         b_devs = "".join([f"\x3cdiv class='row'\x3e\x3cspan style='color:#fb923c'\x3e📱 {dv}\x3c/span\x3e\x3cbutton type='button' onclick=\"act('allow','dev','{dv}')\" class='sm' style='background:#22c55e'\x3eفك الطرد\x3c/button\x3e\x3c/div\x3e" for dv in x["ban_dev"]])
-        rf = "\x3cform id='rf_form' method='POST' action='/panel' style='display:none'\x3e\x3cinput name='u' value='admin'\x3e\x3cinput name='p' value='iyed top'\x3e\x3c/form\x3e"
-        self.send(wrap("الإدارة", f"\x3cdiv class='c'\x3e{rf}\x3ca href='/' class='b g'\x3e🏠 الرئيسية\x3c/a\x3e\x3ch3\x3e🛡️ لوحة التحكم والحظر\x3c/h3\x3e\x3cbutton type='button' onclick=\"act('clear','','')\" class='b g' style='color:#f87171'\x3e🗑️ مسح السجلات\x3c/button\x3e\x3ch3\x3e📋 سجل الزوار\x3c/h3\x3e{ls}\x3ch3\x3e🚫 المحظورون والمطرودون\x3c/h3\x3e{b_ips}{b_devs}\x3c/div\x3e"))
+        rf = "\x3cform id='rf_form' method='GET' action='/owner' style='display:none'\x3e\x3c/form\x3e"
+        self.send(wrap("لوحة المالك", f"\x3cdiv class='c'\x3e{rf}\x3ca href='/' class='b g'\x3e🏠 الرئيسية\x3c/a\x3e\x3ch3 style='color:#facc15'\x3e👑 لوحة تحكم المالك (إياد)\x3c/h3\x3e\x3cform method='POST' action='/add_admin' style='background:#090d16;padding:10px;border-radius:10px;border:1px solid #1e293b;margin-bottom:10px'\x3e\x3cinput name='u' placeholder='اسم المشرف الجديد' required\x3e\x3cinput name='p' placeholder='كلمة مرور المشرف' required\x3e\x3cselect name='perm'\x3e\x3coption value='view'\x3eصلاحية: مراقبة السجلات فقط\x3c/option\x3e\x3coption value='full'\x3eصلاحية: كاملة (حظر ومراقبة)\x3c/option\x3e\x3c/select\x3e\x3cbutton class='b'\x3e+ إضافة مشرف (Admin)\x3c/button\x3e\x3c/form\x3e{adms}\x3ch3\x3e📋 سجل الزوار\x3c/h3\x3e\x3cbutton type='button' onclick=\"act('clear','','')\" class='b g' style='color:#f87171'\x3e🗑️ مسح السجلات\x3c/button\x3e{ls}\x3ch3\x3e🚫 المحظورون\x3c/h3\x3e{b_ips}{b_devs}\x3c/div\x3e"))
 
     def send(self, c):
         self.send_response(200); self.send_header("Content-type","text/html;charset=utf-8"); self.send_header("Cache-Control","no-store, no-cache, must-revalidate"); self.end_headers(); self.wfile.write(c.encode())
