@@ -100,8 +100,8 @@ class H(BaseHTTPRequestHandler):
     def is_locked(self, ip):
         rec = FAILS.get(ip)
         if not rec: return 0
-        if rec[0] >= 3:
-            rem = int(300 - (time.time() - rec[1]))
+        if rec >= 3:
+            rem = int(300 - (time.time() - rec))
             if rem > 0: return rem
             FAILS.pop(ip, None)
         return 0
@@ -214,8 +214,6 @@ class H(BaseHTTPRequestHandler):
         bans = f"\x3cdiv class='sec'\x3e\x3cdiv class='sec-t'\x3e🚫 المحظورون\x3c/div\x3e{b_ips}{b_devs}\x3c/div\x3e" if (b_ips or b_devs) else ""
         rf = f"\x3cform id='rf_form' method='POST' action='/owner' style='display:none'\x3e\x3cinput name='u' value='{esc(x.get('ou','admin'))}'\x3e\x3cinput name='p' value='{esc(x.get('op','iyed top'))}'\x3e\x3cinput name='nolog' value='1'\x3e\x3c/form\x3e"
         body = f"\x3cdiv class='c'\x3e{rf}\x3cdiv class='top'\x3e\x3cspan class='logo'\x3e👑 لوحة المالك\x3c/span\x3e\x3cdiv style='display:flex;gap:6px'\x3e\x3cbutton type='button' onclick=\"act('maint','','','{TOKEN}')\" class='vip' style='cursor:pointer'\x3e{m_txt}\x3c/button\x3e\x3ca href='/' class='vip'\x3e🏠\x3c/a\x3e\x3c/div\x3e\x3c/div\x3e{msg_h}{al_sec}\x3cdiv class='sec'\x3e\x3cdiv class='sec-t'\x3e📢 العنوان والأخبار\x3c/div\x3e\x3cform method='POST' action='/set_cfg'\x3e\x3cinput type='hidden' name='tk' value='{TOKEN}'\x3e\x3cinput name='title' value='{esc(x.get('title',''))}' placeholder='اسم الموقع'\x3e\x3cinput name='news' value='{esc(x.get('news',''))}' placeholder='خبر عاجل...'\x3e\x3cdiv style='display:flex;gap:6px;margin-top:4px'\x3e\x3cbutton name='act_btn' value='pub' class='b' style='margin:0;padding:9px;font-size:12px'\x3eنشر\x3c/button\x3e\x3cbutton name='act_btn' value='del' class='b g' style='margin:0;color:#f87171'\x3eحذف الخبر\x3c/button\x3e\x3c/div\x3e\x3c/form\x3e\x3c/div\x3e\x3cdiv class='sec'\x3e\x3cdiv class='sec-t'\x3e🔑 بيانات دخول المالك\x3c/div\x3e\x3cform method='POST' action='/set_auth' class='inline-f'\x3e\x3cinput type='hidden' name='tk' value='{TOKEN}'\x3e\x3cinput name='ou' value='{esc(x.get('ou','admin'))}' placeholder='الاسم' required style='margin:0'\x3e\x3cinput name='op' value='{esc(x.get('op','iyed top'))}' placeholder='كلمة السر' required style='margin:0'\x3e\x3cbutton class='sm' style='background:#0284c7;padding:10px 12px;white-space:nowrap'\x3e💾 حفظ\x3c/button\x3e\x3c/form\x3e\x3c/div\x3e\x3cdiv class='sec'\x3e\x3cdiv class='sec-t'\x3e📋 سجل الزوار\x3c/div\x3e{ls}\x3cbutton type='button' onclick=\"act('clear','','','{TOKEN}')\" class='b g' style='margin-top:8px;color:#f87171'\x3e🗑️ حذف السجلات\x3c/button\x3e\x3c/div\x3e{bans}\x3c/div\x3e"
-        self.send(wrap("لوحة المالك", body), save_ck=save_ck, set_tk=set_tk)
-
     def send(self, c, raw=False, save_ck=False, set_tk=False):
         self.send_response(200); self.send_header("Content-type","text/plain" if raw else "text/html;charset=utf-8"); self.send_header("Cache-Control","no-store, no-cache, must-revalidate")
         self.send_header("X-Frame-Options","DENY"); self.send_header("X-Content-Type-Options","nosniff")
