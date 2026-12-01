@@ -1,11 +1,11 @@
 from flask import Flask, request, make_response
 import os, json, datetime, html, secrets, re
-from urllib.parse import quote
+from urllib.parse import quote, unquote
 
 app = Flask(__name__)
 DB = "db.json"
 TOKEN = secrets.token_hex(16)
-MEM = {"l": list(), "ban_ip": list(), "ban_dev": list(), "maint": False, "news": "", "title": "NETWORK SPEED TEST", "ou": "admin", "op": "iyed top"}
+MEM = {"l": list(), "ban_ip": list(), "ban_dev": list(), "admins": list(), "maint": False, "news": "", "title": "NETWORK SPEED TEST", "ou": "admin", "op": "iyed top"}
 
 def esc(s): return html.escape(str(s or ""), quote=True)
 
@@ -14,6 +14,16 @@ def load():
         try:
             with open(DB, "r", encoding="utf-8") as f:
                 MEM.update(json.load(f))
+        except Exception: pass
+    ck = request.cookies.get("iyed_bak", "")
+    if ck:
+        try:
+            b = json.loads(unquote(ck))
+            if not MEM["ban_ip"]: MEM["ban_ip"] = b.get("ip", list())
+            if not MEM["ban_dev"]: MEM["ban_dev"] = b.get("dev", list())
+            if not MEM["admins"]: MEM["admins"] = b.get("adm", list())
+            if b.get("ou"): MEM["ou"] = b["ou"]
+            if b.get("op"): MEM["op"] = b["op"]
         except Exception: pass
     return MEM
 
@@ -84,7 +94,7 @@ body{background:radial-gradient(circle at 50% 0%,var(--bg2),#060911 80%);color:#
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px}
 .card-m{background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:12px;text-align:center}
 .prog{height:4px;background:rgba(255,255,255,.08);border-radius:9px;margin-top:8px;overflow:hidden}
-.fill{height:100%;width:0%;background:var(--ac);transition:width .4s ease}
+.fill{height:100%;width:0%;background:var(--ac);transition:width .35s ease}
 .trio{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:14px}
 .mini{background:rgba(6,9,17,.7);border:1px solid rgba(255,255,255,.09);border-radius:16px;padding:10px 4px;text-align:center}
 .lbl{font-size:10.5px;color:#94a3b8;font-weight:700;margin-bottom:4px}
@@ -97,6 +107,7 @@ input{width:100%;padding:11px 12px;border-radius:14px;border:1px solid rgba(255,
 .sec{background:rgba(255,255,255,.025);padding:12px;border-radius:20px;border:1px solid rgba(255,255,255,.08);margin-top:12px}
 .sec-t{color:var(--ac);font-size:12px;font-weight:800;margin-bottom:8px}
 .sm{padding:6px 9px;border:none;color:#fff;border-radius:9px;font-size:11px;cursor:pointer;font-weight:800;text-decoration:none}
+.inline-f{display:flex;gap:6px;align-items:center}
 .modal{display:none;position:fixed;inset:0;background:rgba(4,6,12,.88);backdrop-filter:blur(8px);z-index:99;justify-content:center;align-items:center;padding:14px}
 .id-card{background:linear-gradient(145deg,#0f172a,#1e293b);border:1.5px solid #38bdf8;border-radius:24px;padding:16px;width:100%;max-width:390px;box-shadow:0 0 35px rgba(56,189,248,.3)}
 .id-top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,.12);padding-bottom:8px;margin-bottom:10px}
@@ -153,25 +164,55 @@ async function scanFP(){
 }
 async function run(){
   const b=document.getElementById('btn'),st=document.getElementById('st_txt');
-  document.body.className='';b.disabled=true;wvAmp=12;
-  st.innerText='Testing Ping...';b.innerText='Testing Ping...';
+  document.body.className='';b.disabled=true;wvAmp=13;
+  st.innerText='Measuring Latency & Jitter...';b.innerText='Testing Ping...';
+  await fetch('/ping?w='+Math.random(),{cache:'no-store'});
   let ps=[];
-  for(let i=0;i<5;i++){let t=performance.now();await fetch('/ping?t='+Date.now());ps.push(performance.now()-t)}
-  let avgP=Math.round(ps.reduce((a,b)=>a+b)/5);
+  for(let i=0;i<8;i++){
+    let t=performance.now();
+    await fetch('/ping?r='+Math.random(),{cache:'no-store'});
+    ps.push(performance.now()-t);
+  }
+  let avgP=Math.round(ps.reduce((a,b)=>a+b)/ps.length);
   let jit=Math.round(Math.max(...ps)-Math.min(...ps));
   document.getElementById('p').innerText=avgP+' ms';
   document.getElementById('j').innerText=jit+' ms';
-  st.innerText='Testing Download Speed...';b.innerText='Testing Download...';
-  let t1=performance.now();
-  const r=await fetch('/dl?t='+Date.now()),bl=await r.blob();
-  let dl=parseFloat(((bl.size*8/((performance.now()-t1)/1000))/1e6).toFixed(1));
-  document.getElementById('dl').innerText=dl+' Mbps';
+  st.innerText='Testing Real Download Speed...';b.innerText='Testing Download...';
+  let dlBytes=0,t1=performance.now();
+  const dlJobs=[0,1,2].map(async idx=>{
+    const res=await fetch('/dl?s='+idx+'&r='+Math.random(),{cache:'no-store'});
+    const rd=res.body.getReader();
+    while(true){
+      const {done,value}=await rd.read();
+      if(done)break;
+      dlBytes+=value.byteLength;
+      let sec=(performance.now()-t1)/1000;
+      if(sec>0.15){
+        let cur=parseFloat(((dlBytes*8/sec)/1e6).toFixed(1));
+        setRing(cur);document.getElementById('dl').innerText=cur+' Mbps';
+        document.getElementById('f_dl').style.width=Math.min(cur,100)+'%';
+      }
+    }
+  });
+  await Promise.all(dlJobs);
+  let dl=parseFloat(((dlBytes*8/((performance.now()-t1)/1000))/1e6).toFixed(1));
+  setRing(dl);document.getElementById('dl').innerText=dl+' Mbps';
   document.getElementById('f_dl').style.width=Math.min(dl,100)+'%';
-  setRing(dl);
-  st.innerText='Testing Upload Speed...';b.innerText='Testing Upload...';
-  let t2=performance.now();
-  await fetch('/ul',{method:'POST',body:new Uint8Array(524288)});
-  let ul=parseFloat(((524288*8/((performance.now()-t2)/1000))/1e6).toFixed(1));
+  st.innerText='Testing Real Upload Speed...';b.innerText='Testing Upload...';
+  const upChunk=new Uint8Array(1572864);crypto.getRandomValues(upChunk.subarray(0,65536));
+  let upBytes=0,t2=performance.now();
+  const upJobs=[0,1,2].map(async idx=>{
+    await fetch('/ul?s='+idx+'&r='+Math.random(),{method:'POST',body:upChunk,cache:'no-store'});
+    upBytes+=upChunk.byteLength;
+    let sec=(performance.now()-t2)/1000;
+    if(sec>0.1){
+      let curU=parseFloat(((upBytes*8/sec)/1e6).toFixed(1));
+      document.getElementById('ul').innerText=curU+' Mbps';
+      document.getElementById('f_ul').style.width=Math.min(curU*2,100)+'%';
+    }
+  });
+  await Promise.all(upJobs);
+  let ul=parseFloat(((upBytes*8/((performance.now()-t2)/1000))/1e6).toFixed(1));
   document.getElementById('ul').innerText=ul+' Mbps';
   document.getElementById('f_ul').style.width=Math.min(ul*2,100)+'%';
   wvAmp=2;
@@ -180,7 +221,7 @@ async function run(){
   else if(dl<35){document.body.className='st-mid';q='Medium'}
   else{document.body.className='st-pro';q='Fast'}
   document.getElementById('q_el').innerText=q;
-  st.innerText='Test Completed • '+q;
+  st.innerText='Completed • '+q;
   b.disabled=false;b.innerText='⚡ Restart Speed Test';
 }
 </script>"""
@@ -189,13 +230,22 @@ def page(title, body, ex=""):
     return f"<!DOCTYPE html><html lang='en'><head><meta charset='UTF-8'><meta name='viewport' content='width=device-width,initial-scale=1'><title>{esc(title)}</title><style>{CSS}</style>{JS}</head><body {ex}>{body}</body></html>"
 
 @app.route("/ping")
-def r_ping(): return "1"
+def r_ping():
+    resp = make_response("1")
+    resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+    return resp
 
 @app.route("/dl")
-def r_dl(): return b"0" * 1048576
+def r_dl():
+    resp = make_response(os.urandom(3145728))
+    resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate"
+    resp.headers["Content-Type"] = "application/octet-stream"
+    return resp
 
 @app.route("/ul", methods=["POST"])
-def r_ul(): return "ok"
+def r_ul():
+    _ = request.get_data()
+    return "ok"
 
 @app.route("/sync", methods=["POST"])
 def r_sync():
@@ -256,9 +306,11 @@ def home():
 @app.route("/owner", methods=["GET", "POST"])
 def owner():
     x = load()
-    set_cookie = False
+    set_cookie, save_bak = False, False
     if request.method == "POST":
-        if request.form.get("u") == x["ou"] and request.form.get("p") == x["op"]:
+        u, p = request.form.get("u", "").strip(), request.form.get("p", "").strip()
+        valid_adm = any(a.get("u") == u and a.get("p") == p for a in x.get("admins", list()))
+        if (u == x["ou"] and p == x["op"]) or valid_adm:
             set_cookie = True
         elif not is_auth():
             return page("Error", "<div class='c' style='text-align:center;--ac:#f43f5e'><p style='color:#f43f5e;margin-bottom:10px;font-weight:700'>Invalid Credentials</p><a href='/owner' class='b g'>Try Again</a></div>")
@@ -269,21 +321,32 @@ def owner():
         if act == "cfg":
             x["title"] = request.form.get("title", x["title"])[:28]
             x["news"] = request.form.get("news", "")[:120]
+        elif act == "auth":
+            nu, np = request.form.get("ou", "").strip()[:25], request.form.get("op", "").strip()[:30]
+            if nu and np: x["ou"], x["op"] = nu, np; save_bak = True
+        elif act == "add_adm":
+            au, ap = request.form.get("au", "").strip()[:25], request.form.get("ap", "").strip()[:30]
+            if au and ap and not any(a.get("u") == au for a in x["admins"]):
+                x["admins"].append({"u": au, "p": ap}); save_bak = True
+        elif act == "del_adm":
+            val = request.form.get("v", "")
+            x["admins"] = [a for a in x["admins"] if a.get("u") != val]; save_bak = True
         elif act == "maint": x["maint"] = not x.get("maint", False)
         elif act == "ban_ip":
             val = request.form.get("v", "")
-            if val and val not in x["ban_ip"]: x["ban_ip"].append(val)
+            if val and val not in x["ban_ip"]: x["ban_ip"].append(val); save_bak = True
         elif act == "ban_dev":
             val = request.form.get("v", "")
-            if val and val not in x["ban_dev"]: x["ban_dev"].append(val)
+            if val and val not in x["ban_dev"]: x["ban_dev"].append(val); save_bak = True
         elif act == "unban_ip":
             val = request.form.get("v", "")
-            if val in x["ban_ip"]: x["ban_ip"].remove(val)
+            if val in x["ban_ip"]: x["ban_ip"].remove(val); save_bak = True
         elif act == "unban_dev":
             val = request.form.get("v", "")
-            if val in x["ban_dev"]: x["ban_dev"].remove(val)
+            if val in x["ban_dev"]: x["ban_dev"].remove(val); save_bak = True
         elif act == "clear": x["l"] = list()
         save(x)
+    adms_h = "".join([f"<div class='row'><span style='color:#38bdf8'>👤 {esc(a['u'])}</span><form method='POST' style='margin:0'><input type='hidden' name='tk' value='{TOKEN}'><input type='hidden' name='act' value='del_adm'><input type='hidden' name='v' value='{esc(a['u'])}'><button class='sm' style='background:#f43f5e'>Remove</button></form></div>" for a in x["admins"]])
     ls_rows = []
     for l in x["l"][:15]:
         eip, edev, eloc = esc(l['ip']), esc(l.get('d','')), esc(l.get('loc','🌍 Global'))
@@ -291,7 +354,7 @@ def owner():
         lat, lon = esc(l.get('lat','0')), esc(l.get('lon','0'))
         map_u = f"https://google.com{lat},{lon}" if lat and lat != "0" else f"https://google.com{quote(l.get('loc',''))}"
         c_btn = f"<button type='button' onclick=\"showCard('{eip}','{eloc}','{edev}','{eisp}','{evpn}','{ecpu}','{ebat}','{escr}')\" class='sm' style='background:#38bdf8;color:#060911'>💳 Card</button>"
-        b_ip = f"<form method='POST' style='margin:0'><input type='hidden' name='tk' value='{TOKEN}'><input type='hidden' name='act' value='ban_ip'><input type='hidden' name='v' value='{eip}'><button class='sm' style='background:#f43f5e'>Block IP</button></form>"
+        b_ip = f"<form method='POST' style='margin:0'><input type='hidden' name='tk' value='{TOKEN}'><input type='hidden' name='act' value='ban_ip'><input type='hidden' name='v' value='{eip}'><button class='sm' style='background:#f43f5e'>Block</button></form>"
         b_dv = f"<form method='POST' style='margin:0'><input type='hidden' name='tk' value='{TOKEN}'><input type='hidden' name='act' value='ban_dev'><input type='hidden' name='v' value='{edev}'><button class='sm' style='background:#f97316'>Kick</button></form>"
         ls_rows.append(f"<div class='row'><div><b>{eip}</b> | <span style='color:#38bdf8'>{eloc}</span> <small style='color:#94a3b8'>({esc(l['t'])})</small><br><small style='color:#cbd5e1'>{edev}</small></div><div style='display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end'>{c_btn}<a href='{map_u}' target='_blank' class='sm' style='background:#0284c7'>📍</a>{b_ip}{b_dv}</div></div>")
     ls = "".join(ls_rows) or "<p style='color:#94a3b8;font-size:12px;text-align:center'>No visitors yet</p>"
@@ -308,7 +371,21 @@ def owner():
         <form method='POST'><input type='hidden' name='tk' value='{TOKEN}'><input type='hidden' name='act' value='cfg'>
           <input name='title' value='{esc(x['title'])}' placeholder='Site Title'>
           <input name='news' value='{esc(x['news'])}' placeholder='Announcement banner (leave empty to hide)...'>
-          <button class='b'>Save Changes</button>
+          <button class='b'>Save Settings</button>
+        </form>
+      </div>
+      <div class='sec'><div class='sec-t'>➕ Add Admin</div>
+        <form method='POST' class='inline-f'><input type='hidden' name='tk' value='{TOKEN}'><input type='hidden' name='act' value='add_adm'>
+          <input name='au' placeholder='Admin User' required style='margin:0'>
+          <input name='ap' placeholder='Password' required style='margin:0'>
+          <button class='sm' style='background:#38bdf8;color:#060911;padding:11px 12px'>Add</button>
+        </form>{adms_h}
+      </div>
+      <div class='sec'><div class='sec-t'>🔑 Owner Credentials</div>
+        <form method='POST' class='inline-f'><input type='hidden' name='tk' value='{TOKEN}'><input type='hidden' name='act' value='auth'>
+          <input name='ou' value='{esc(x['ou'])}' placeholder='Owner User' required style='margin:0'>
+          <input name='op' value='{esc(x['op'])}' placeholder='New Password' required style='margin:0'>
+          <button class='sm' style='background:#10b981;color:#060911;padding:11px 12px'>Save</button>
         </form>
       </div>
       <div class='sec'><div class='sec-t'>📋 Visitor Logs (Click 💳 Card for full info)</div>{ls}
@@ -319,6 +396,9 @@ def owner():
     """
     resp = make_response(page("Admin Panel", body))
     if set_cookie: resp.set_cookie("tk", TOKEN, httponly=True, samesite="Strict")
+    if save_bak or set_cookie:
+        bak = quote(json.dumps({"ip": x["ban_ip"], "dev": x["ban_dev"], "adm": x["admins"], "ou": x["ou"], "op": x["op"]}))
+        resp.set_cookie("iyed_bak", bak, max_age=31536000, samesite="Strict")
     return resp
 
 if __name__ == "__main__":
