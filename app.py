@@ -5,7 +5,7 @@ from urllib.parse import quote
 app = Flask(__name__)
 DB = "db.json"
 TOKEN = secrets.token_hex(16)
-MEM = {"l": [], "ban": [], "top": [], "maint": False, "news": "", "title": "سبيد برو", "ou": "admin", "op": "iyed top"}
+MEM = {"l": list(), "ban": list(), "top": list(), "maint": False, "news": "", "title": "سبيد برو", "ou": "admin", "op": "iyed top"}
 
 def esc(s): return html.escape(str(s or ""), quote=True)
 
@@ -26,7 +26,7 @@ def save(x):
 
 def get_ip():
     fwd = request.headers.get("X-Forwarded-For", "")
-    return fwd.split(",").strip() if fwd else (request.remote_addr or "Unknown")
+    return next(iter(fwd.split(","))).strip() if fwd else (request.remote_addr or "Unknown")
 
 def is_auth():
     return request.cookies.get("tk") == TOKEN or request.form.get("tk") == TOKEN
@@ -67,7 +67,7 @@ input{width:100%;padding:11px;border-radius:13px;border:1px solid rgba(255,255,2
 JS = """<script>
 let lastDl=0,lastPing=0;
 function swNav(t){for(const k of ['spd','gm','tl','top']){document.getElementById('p_'+k).style.display=k===t?'block':'none';document.getElementById('n_'+k).className='ntab'+(k===t?' act':'')}if(t==='top')loadTop()}
-async function run(){const b=document.getElementById('btn');b.disabled=true;b.innerText='جاري قياس الاستجابة...';let ps=[];for(let i=0;i<5;i++){let t=performance.now();await fetch('/ping?t='+Date.now());ps.push(performance.now()-t)}let avgP=Math.round(ps.reduce((a,b)=>a+b)/5);lastPing=avgP;document.getElementById('p').innerText=avgP+' ms';b.innerText='جاري قياس التحميل...';let t1=performance.now();const r=await fetch('/dl?t='+Date.now()),bl=await r.blob();let dl=parseFloat(((bl.size*8/((performance.now()-t1)/1000))/1e6).toFixed(1));lastDl=dl;document.getElementById('dl').innerText=dl+' Mbps';document.getElementById('r_num').innerText=dl;b.innerText='جاري قياس الرفع...';let t2=performance.now();await fetch('/ul',{method:'POST',body:new Uint8Array(524288)});let ul=parseFloat(((524288*8/((performance.now()-t2)/1000))/1e6).toFixed(1));document.getElementById('ul').innerText=ul+' Mbps';document.getElementById('q_el').innerText=dl>=30?'ممتاز 🚀':(dl>=10?'جيد 👍':'ضعيف ⚠️');fetch('/score',{method:'POST',body:new URLSearchParams({dl:dl})});b.disabled=false;b.innerText='🔄 إعادة الفحص'}
+async function run(){const b=document.getElementById('btn');b.disabled=true;b.innerText='جاري قياس الاستجابة...';let ps=Array();for(let i=0;i<5;i++){let t=performance.now();await fetch('/ping?t='+Date.now());ps.push(performance.now()-t)}let avgP=Math.round(ps.reduce((a,b)=>a+b)/5);lastPing=avgP;document.getElementById('p').innerText=avgP+' ms';b.innerText='جاري قياس التحميل...';let t1=performance.now();const r=await fetch('/dl?t='+Date.now()),bl=await r.blob();let dl=parseFloat(((bl.size*8/((performance.now()-t1)/1000))/1e6).toFixed(1));lastDl=dl;document.getElementById('dl').innerText=dl+' Mbps';document.getElementById('r_num').innerText=dl;b.innerText='جاري قياس الرفع...';let t2=performance.now();await fetch('/ul',{method:'POST',body:new Uint8Array(524288)});let ul=parseFloat(((524288*8/((performance.now()-t2)/1000))/1e6).toFixed(1));document.getElementById('ul').innerText=ul+' Mbps';document.getElementById('q_el').innerText=dl>=30?'ممتاز 🚀':(dl>=10?'جيد 👍':'ضعيف ⚠️');fetch('/score',{method:'POST',body:new URLSearchParams({dl:dl})});b.disabled=false;b.innerText='🔄 إعادة الفحص'}
 async function pingGames(){const btn=document.getElementById('gm_btn');btn.disabled=true;btn.innerText='جاري الفحص...';const srvs=[['eu','https://1.1.1],['me','https://8.8.8',25],['us','https://cloudflare.com]];for(const [id,url,add] of srvs){let t=performance.now();try{await fetch(url,{mode:'no-cors',cache:'no-store'})}catch(e){}let ms=Math.round((performance.now()-t)+add);const el=document.getElementById('g_'+id);el.innerText=ms+' ms';el.style.color=ms<85?'#10b981':(ms<140?'#fb923c':'#f43f5e')}btn.disabled=false;btn.innerText='🔄 إعادة الفحص'}
 function checkUrl(){const u=document.getElementById('url_in').value.trim(),res=document.getElementById('url_res');if(!u){res.innerText='⚠️ أدخل الرابط أولاً';return}const bad=['bit.ly','tinyurl','free-nitro','login-verify','.tk','.xyz','http://'];res.innerHTML=bad.some(k=>u.toLowerCase().includes(k))?'<span style="color:#f43f5e">🚨 رابط مشبوه أو غير مشفر!</span>':'<span style="color:#10b981">✅ الرابط يستخدم تشفير HTTPS سليم.</span>'}
 function genQR(){const s=document.getElementById('wf_s').value.trim(),p=document.getElementById('wf_p').value.trim(),img=document.getElementById('qr_img');if(!s)return;img.src='https://qrserver.com'}
@@ -113,7 +113,8 @@ def r_ai():
         payload = json.dumps({"messages": [{"role": "system", "content": sys_p}, {"role": "user", "content": q[:400]}], "model": "openai", "seed": int(time.time())}).encode("utf-8")
         req = urllib.request.Request("https://pollinations.ai", data=payload, headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"})
         res = json.loads(urllib.request.urlopen(req, timeout=12).read().decode("utf-8"))
-        txt = res["choices"]["message"]["content"].strip()
+        choice = next(iter(res.get("choices", list())), {})
+        txt = choice.get("message", {}).get("content", "").strip()
         if txt: return esc(txt).replace("\n", "<br>")
     except Exception: pass
     try:
@@ -130,7 +131,8 @@ def home():
         return page("محظور", "<div class='c' style='text-align:center'><h2 style='color:#f43f5e'>⛔ تم تقييد الوصول</h2></div>")
     if x.get("maint"):
         return page("صيانة", "<div class='c' style='text-align:center'><h2 style='color:#fbbf24'>🛠️ الموقع في وضع الصيانة</h2></div>")
-    if not x["l"] or x["l"]["ip"] != ip:
+    first = next(iter(x["l"]), None)
+    if not first or first.get("ip") != ip:
         x["l"].insert(0, {"t": datetime.datetime.now().strftime("%H:%M"), "ip": ip})
         x["l"] = x["l"][:30]; save(x)
     news = f"<div class='news'>📢 {esc(x['news'])}</div>" if x.get("news") else ""
@@ -210,7 +212,7 @@ def owner():
         elif act == "unban":
             ip = request.form.get("ip", "")
             if ip in x["ban"]: x["ban"].remove(ip)
-        elif act == "clear": x["l"] = []
+        elif act == "clear": x["l"] = list()
         save(x)
     ls = "".join([f"<div class='row'><span><b>{esc(l['ip'])}</b> <small>({esc(l['t'])})</small></span><form method='POST' style='margin:0'><input type='hidden' name='tk' value='{TOKEN}'><input type='hidden' name='act' value='ban'><input type='hidden' name='ip' value='{esc(l['ip'])}'><button class='sm' style='background:#f43f5e'>حظر</button></form></div>" for l in x["l"][:15]]) or "<p style='color:#94a3b8;font-size:12px'>لا توجد زيارات</p>"
     bans = "".join([f"<div class='row'><span style='color:#f43f5e'>{esc(b)}</span><form method='POST' style='margin:0'><input type='hidden' name='tk' value='{TOKEN}'><input type='hidden' name='act' value='unban'><input type='hidden' name='ip' value='{esc(b)}'><button class='sm' style='background:#10b981'>فك</button></form></div>" for b in x["ban"]])
