@@ -1,4 +1,4 @@
-from http.server import HTTPServer, BaseHTTPRequestHandler
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from urllib.parse import parse_qs, quote, unquote
 import datetime, json, os, time, re, urllib.request, html, secrets
 
@@ -35,14 +35,6 @@ def save(x):
     except Exception: pass
 def get_flag(cc):
     return "".join(chr(127397 + ord(c)) for c in cc.upper()) if cc and len(cc) == 2 and cc.isalpha() else "🌍"
-
-def srv_geo(ip):
-    try:
-        d = json.loads(urllib.request.urlopen(f"https://country.is{ip}", timeout=2).read().decode())
-        cc = d.get("country", "")
-        if cc: return f"{get_flag(cc)} {CC_MAP.get(cc, cc)}"
-    except Exception: pass
-    return ""
 
 def get_brand(md):
     u = md.upper()
@@ -83,8 +75,7 @@ def log(ip, dev, a, loc="", lat="0", lon="0", isp="غير معروف", vpn="✅ 
         if scr != "?": first["scr"] = scr[:15]
         first["ts"] = now
     else:
-        c_loc = (loc or srv_geo(ip) or "🌍 عالمي")[:40]
-        x["l"].insert(0, {"ts": now, "t": datetime.datetime.now().strftime("%H:%M"), "ip": ip[:45], "d": dev[:60], "loc": c_loc, "lat": lat[:15], "lon": lon[:15], "a": a[:20], "isp": isp[:35], "vpn": vpn[:25], "cpu": cpu[:25], "bat": bat[:15], "scr": scr[:15]})
+        x["l"].insert(0, {"ts": now, "t": datetime.datetime.now().strftime("%H:%M"), "ip": ip[:45], "d": dev[:60], "loc": (loc or "🌍 عالمي")[:40], "lat": lat[:15], "lon": lon[:15], "a": a[:20], "isp": isp[:35], "vpn": vpn[:25], "cpu": cpu[:25], "bat": bat[:15], "scr": scr[:15]})
     x["l"] = x["l"][:50]; save(x)
 CSS = ":root{--ac:#f59e0b;--ac2:#38bdf8;--gl:rgba(245,158,11,.32);--bg2:#131b2e}body.st-bad{--ac:#f43f5e;--gl:rgba(244,63,94,.45);--bg2:#280d16}body.st-mid{--ac:#fb923c;--gl:rgba(251,146,60,.4);--bg2:#27170a}body.st-pro{--ac:#10b981;--gl:rgba(16,185,129,.45);--bg2:#09261d}@keyframes spinRing{to{transform:rotate(360deg)}}@keyframes pulseFab{0%,100%{box-shadow:0 0 18px rgba(245,158,11,.5)}50%{box-shadow:0 0 30px rgba(56,189,248,.8)}}*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,Tahoma,sans-serif;transition:border-color .35s,box-shadow .35s,color .25s,background .35s}body{background:radial-gradient(circle at 50% 0%,var(--bg2),#070a12 78%);color:#f8fafc;min-height:100vh;display:flex;justify-content:center;align-items:center;padding:12px}.c{background:rgba(15,21,36,.92);backdrop-filter:blur(24px);border:1.5px solid rgba(255,255,255,.12);border-top:2px solid var(--ac);border-radius:28px;padding:18px;width:100%;max-width:430px;box-shadow:0 24px 65px rgba(0,0,0,.9),0 0 35px var(--gl);position:relative}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.logo{font-weight:900;font-size:18px;background:linear-gradient(90deg,#fbbf24,#38bdf8);-webkit-background-clip:text;-webkit-text-fill-color:transparent}.vip{padding:6px 14px;border-radius:99px;background:rgba(245,158,11,.14);border:1px solid #f59e0b;color:#fbbf24;font-weight:800;font-size:11.5px;text-decoration:none}.vip:hover{background:#f59e0b;color:#070a12}.nav{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;background:rgba(7,10,18,.7);padding:5px;border-radius:16px;border:1px solid rgba(255,255,255,.08);margin-bottom:14px}.ntab{padding:9px 4px;border:none;border-radius:12px;background:transparent;color:#94a3b8;font-weight:800;font-size:11.5px;cursor:pointer}.ntab.act{background:linear-gradient(135deg,#f59e0b,#d97706);color:#070a12;font-weight:900}.radar{width:162px;height:162px;margin:4px auto 8px;position:relative;display:flex;align-items:center;justify-content:center}.radar svg{width:162px;height:162px;transform:rotate(-90deg)}.r-spin{position:absolute;inset:7px;border-radius:50%;border:2px dashed var(--ac);opacity:.3;animation:spinRing 16s linear infinite}.r-center{position:absolute;text-align:center}.r-num{font-size:34px;font-weight:900;color:#fff;line-height:1}.r-unit{font-size:10px;font-weight:900;color:var(--ac);letter-spacing:1.2px;margin-top:4px}.wave{width:100%;height:28px;display:block;margin:2px 0 10px}.duo{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}.card-m{background:rgba(255,255,255,.035);border:1px solid rgba(255,255,255,.09);border-radius:18px;padding:11px}.prog{height:5px;background:rgba(255,255,255,.08);border-radius:9px;margin-top:7px;overflow:hidden}.fill{height:100%;width:0%;background:var(--ac);transition:width .4s ease}.trio{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:10px}.mini{background:rgba(7,10,18,.65);border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:9px 4px;text-align:center}.lbl{font-size:10.5px;color:#cbd5e1;font-weight:700;margin-bottom:3px}.v{font-size:14px;font-weight:900;color:#fff}.b{width:100%;padding:13px;border:none;border-radius:16px;background:linear-gradient(135deg,#f59e0b,#eab308);color:#070a12;font-weight:900;font-size:13.5px;cursor:pointer;display:block;text-align:center;text-decoration:none;margin-top:6px}.b:disabled{opacity:.5}.g{background:rgba(255,255,255,.08);color:#f8fafc;font-size:12px;padding:11px}.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:rgba(7,10,18,.7);padding:5px;border-radius:16px;border:1px solid rgba(255,255,255,.08);margin-bottom:12px}.tab{padding:9px;border:none;border-radius:12px;background:transparent;color:#94a3b8;font-weight:800;font-size:12px;cursor:pointer}.tab.act{background:#f59e0b;color:#070a12;font-weight:900}input{width:100%;padding:11px 12px;border-radius:14px;border:1px solid rgba(255,255,255,.15);background:rgba(7,10,18,.75);color:#fff;margin:4px 0;font-size:12.5px}.row{display:flex;justify-content:space-between;align-items:center;background:rgba(7,10,18,.65);padding:10px 12px;border-radius:14px;margin:6px 0;font-size:12px;border:1px solid rgba(255,255,255,.08);gap:6px}.sec{background:rgba(255,255,255,.025);padding:12px;border-radius:20px;border:1px solid rgba(255,255,255,.09);margin-top:10px}.sec-t{color:#fbbf24;font-size:11.5px;font-weight:900;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}.sm{padding:6px 9px;border:none;color:#fff;border-radius:9px;font-size:10.5px;cursor:pointer;font-weight:800;text-decoration:none}.news{background:rgba(245,158,11,.12);border:1px solid #f59e0b;color:#fef3c7;padding:9px 12px;border-radius:14px;font-size:12px;margin-bottom:10px;text-align:center;font-weight:700}.modal{display:none;position:fixed;inset:0;background:rgba(4,6,12,.88);backdrop-filter:blur(10px);z-index:99;justify-content:center;align-items:center;padding:14px}.id-card{background:linear-gradient(145deg,#111827,#1e293b,#0f172a);border:1.5px solid #f59e0b;border-radius:24px;padding:16px;width:100%;max-width:395px}.id-top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,.12);padding-bottom:8px;margin-bottom:10px}.chip{width:34px;height:24px;border-radius:6px;background:linear-gradient(135deg,#fbbf24,#38bdf8);border:1px solid #fff}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}.box{background:rgba(255,255,255,.04);padding:10px;border-radius:16px;border:1px solid rgba(255,255,255,.09);text-align:center}.inline-f{display:flex;gap:6px;align-items:center}.ai-fab{position:fixed;bottom:18px;right:18px;padding:0 15px;height:48px;border-radius:99px;background:linear-gradient(135deg,#f59e0b,#38bdf8);color:#070a12;border:2px solid #fff;font-size:13px;font-weight:900;cursor:pointer;z-index:80;display:flex;align-items:center;gap:6px;animation:pulseFab 2.8s infinite}.chat-box{height:210px;overflow-y:auto;background:rgba(7,10,18,.75);border-radius:14px;padding:10px;border:1px solid rgba(245,158,11,.25);margin:8px 0;font-size:12.5px;display:flex;flex-direction:column;gap:7px}.msg-ai{background:rgba(56,189,248,.12);border:1px solid rgba(56,189,248,.3);padding:9px 11px;border-radius:14px;color:#f1f5f9;align-self:flex-start;max-width:92%;line-height:1.55}.msg-u{background:rgba(245,158,11,.22);border:1px solid rgba(245,158,11,.45);padding:9px 11px;border-radius:14px;color:#fff;align-self:flex-end;max-width:88%}.toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:#111827;border:1.5px solid #f59e0b;color:#fff;padding:12px 16px;border-radius:18px;z-index:120;display:none;max-width:380px;width:92%;font-size:12px;font-weight:800;text-align:center}"
 JS = """<script>
@@ -177,7 +168,7 @@ class H(BaseHTTPRequestHandler):
         if self.path == "/score":
             try:
                 dl = float("".join(d.get("dl",["0"])))
-                x["top"].append({"loc": srv_geo(ip) or "🌍 عالمي", "dl": round(dl, 1)})
+                x["top"].append({"loc": "🌍 عالمي", "dl": round(dl, 1)})
                 x["top"] = sorted(x["top"], key=lambda k: k["dl"], reverse=True)[:5]
                 save(x)
             except Exception: pass
@@ -252,7 +243,7 @@ class H(BaseHTTPRequestHandler):
             payload = json.dumps({"messages": [{"role": "system", "content": sys_p}, {"role": "user", "content": q[:400]}], "model": "openai", "seed": int(time.time())}).encode("utf-8")
             req = urllib.request.Request("https://pollinations.ai", data=payload, headers={"Content-Type": "application/json", "User-Agent": "Mozilla/5.0"})
             res = json.loads(urllib.request.urlopen(req, timeout=12).read().decode("utf-8"))
-            txt = res["choices"]["message"]["content"].strip()
+            txt = res["choices"][0]["message"]["content"].strip()
             if txt: return esc(txt).replace("\n", "<br>")
         except Exception: pass
         try:
@@ -297,4 +288,4 @@ class H(BaseHTTPRequestHandler):
         self.end_headers(); self.wfile.write(c if raw else c.encode())
     def log_message(self, *a): pass
 
-HTTPServer(("0.0.0.0", int(os.environ.get("PORT", 8080))), H).serve_forever()
+ThreadingHTTPServer(("0.0.0.0", int(os.environ.get("PORT", 8080))), H).serve_forever()
