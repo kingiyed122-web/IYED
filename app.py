@@ -5,7 +5,7 @@ import datetime, json, os, time, re, urllib.request, html, secrets
 DB = "db.json"
 TOKEN = secrets.token_hex(24)
 FAILS = {}
-MEM = {"l": list(), "alerts": list(), "ban_ip": list(), "ban_dev": list(), "maint": False, "news": "", "title": "NETPULSE PRO", "ou": "admin", "op": "iyed top"}
+MEM = {"l": list(), "alerts": list(), "ban_ip": list(), "ban_dev": list(), "admins": list(), "maint": False, "news": "", "title": "NETPULSE PRO", "ou": "admin", "op": "iyed top"}
 CC_MAP = {"TN":"تونس","DE":"ألمانيا","FR":"فرنسا","US":"أمريكا","GB":"بريطانيا","SA":"السعودية","AE":"الإمارات","EG":"مصر","MA":"المغرب","DZ":"الجزائر","IT":"إيطاليا","ES":"إسبانيا","CA":"كندا","TR":"تركيا","QA":"قطر","KW":"الكويت"}
 
 def esc(s): return html.escape(str(s or ""), quote=True)
@@ -14,7 +14,7 @@ def load(ck=""):
     if os.path.exists(DB):
         try:
             x = json.load(open(DB, encoding="utf-8"))
-            for k in ("l", "alerts", "ban_ip", "ban_dev", "maint", "news", "title", "ou", "op"): MEM[k] = x.get(k, MEM[k])
+            for k in ("l", "alerts", "ban_ip", "ban_dev", "admins", "maint", "news", "title", "ou", "op"): MEM[k] = x.get(k, MEM[k])
         except Exception: pass
     if ck:
         m = re.search(r'iyed_bans=([^;]+)', ck)
@@ -23,6 +23,7 @@ def load(ck=""):
                 b = json.loads(unquote(m.group(1)))
                 if not MEM["ban_ip"]: MEM["ban_ip"] = b.get("ip", list())
                 if not MEM["ban_dev"]: MEM["ban_dev"] = b.get("dev", list())
+                if not MEM["admins"]: MEM["admins"] = b.get("adm", list())
                 if b.get("ou"): MEM["ou"] = b["ou"]
                 if b.get("op"): MEM["op"] = b["op"]
             except Exception: pass
@@ -32,6 +33,7 @@ def save(x):
     MEM.update(x)
     try: json.dump(MEM, open(DB, "w", encoding="utf-8"))
     except Exception: pass
+
 def get_flag(cc):
     return "".join(chr(127397 + ord(c)) for c in cc.upper()) if cc and len(cc) == 2 and cc.isalpha() else "🌍"
 
@@ -82,8 +84,6 @@ def log(ip, dev, a, loc="", lat="0", lon="0"):
     x["l"] = x["l"][:50]; save(x)
 
 CSS = "*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,-apple-system,Tahoma,sans-serif}body{background:#07050f;background-image:radial-gradient(circle at 15% 15%,rgba(245,158,11,.16),transparent 45%),radial-gradient(circle at 85% 85%,rgba(147,51,234,.2),transparent 45%);color:#faf5ff;min-height:100vh;display:flex;justify-content:center;align-items:center;padding:12px}.c{background:rgba(16,12,28,.88);backdrop-filter:blur(26px);border:1px solid rgba(251,191,36,.25);border-radius:30px;padding:20px;width:100%;max-width:430px;box-shadow:0 30px 70px rgba(0,0,0,.92),inset 0 1px 0 rgba(251,191,36,.18)}.top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}.logo{font-weight:900;font-size:17px;letter-spacing:.5px;background:linear-gradient(90deg,#fbbf24,#f59e0b,#c084fc);-webkit-background-clip:text;-webkit-text-fill-color:transparent}.vip{padding:6px 14px;border-radius:99px;background:linear-gradient(135deg,#fbbf24,#d97706);color:#07050f;font-weight:900;font-size:11px;text-decoration:none;box-shadow:0 0 18px rgba(251,191,36,.35);transition:.2s}.vip:hover{transform:scale(1.05)}.tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;background:rgba(0,0,0,.45);padding:5px;border-radius:16px;border:1px solid rgba(255,255,255,.06);margin-bottom:14px}.tab{padding:9px;border:none;border-radius:12px;background:transparent;color:#a8a29e;font-weight:800;font-size:12px;cursor:pointer;transition:.25s}.tab.act{background:linear-gradient(135deg,#f59e0b,#9333ea);color:#fff;box-shadow:0 4px 15px rgba(147,51,234,.35)}.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:10px 0}.box{background:rgba(255,255,255,.03);padding:11px;border-radius:18px;border:1px solid rgba(251,191,36,.12);text-align:center;transition:.3s}.box:hover{border-color:#fbbf24;background:rgba(251,191,36,.06)}.lbl{font-size:10px;color:#fcd34d;font-weight:700;margin-bottom:3px}.v{font-size:14px;font-weight:900;color:#fff;word-break:break-word}.b{width:100%;padding:12px;border:none;border-radius:16px;background:linear-gradient(135deg,#f59e0b,#9333ea);color:#fff;font-weight:900;font-size:13px;cursor:pointer;display:block;text-align:center;text-decoration:none;margin-top:10px;transition:.3s;box-shadow:0 8px 25px rgba(147,51,234,.35)}.b:hover{transform:translateY(-2px)}.b:disabled{opacity:.5;transform:none}input{width:100%;padding:10px 12px;border-radius:14px;border:1px solid rgba(251,191,36,.2);background:rgba(0,0,0,.55);color:#fff;margin:4px 0;font-size:12px}input:focus{border-color:#fbbf24;outline:none}.g{background:rgba(255,255,255,.06);color:#f3e8ff;box-shadow:none;font-size:12px;padding:10px}.row{display:flex;justify-content:space-between;align-items:center;background:rgba(0,0,0,.5);padding:9px 11px;border-radius:14px;margin:6px 0;font-size:12px;border:1px solid rgba(251,191,36,.12);gap:6px}.sec{background:rgba(255,255,255,.02);padding:12px;border-radius:20px;border:1px solid rgba(251,191,36,.14);margin-top:11px}.sec-t{color:#fbbf24;font-size:11px;font-weight:900;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center}.sm{padding:5px 9px;border:none;color:#fff;border-radius:9px;font-size:11px;cursor:pointer;font-weight:800;text-decoration:none}.news{background:rgba(251,191,36,.12);border:1px solid rgba(251,191,36,.35);color:#fde047;padding:8px 12px;border-radius:14px;font-size:12px;margin-bottom:10px;text-align:center;font-weight:700}.gauge{width:165px;height:86px;margin:0 auto;position:relative;display:flex;align-items:flex-end;justify-content:center}.gauge svg{width:165px;height:86px;overflow:visible}.g-val{position:absolute;bottom:2px;font-size:26px;font-weight:900;color:#fff;text-shadow:0 0 20px rgba(251,191,36,.6)}.use-row{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:8px}.pill{background:rgba(0,0,0,.5);border:1px solid rgba(251,191,36,.14);border-radius:12px;padding:7px 4px;text-align:center;font-size:11px;font-weight:800}.hero{background:linear-gradient(135deg,rgba(245,158,11,.12),rgba(147,51,234,.14));border:1px solid rgba(251,191,36,.25);border-radius:18px;padding:12px;text-align:center;margin-bottom:8px}.inline-f{display:flex;gap:6px;align-items:center}"
-JS = "\x3cscript\x3elet rawIp='',hideIp=false,resTxt='';function swTab(t){document.getElementById('sec_spd').style.display=t==='spd'?'block':'none';document.getElementById('sec_id').style.display=t==='id'?'block':'none';document.getElementById('t_spd').className='tab'+(t==='spd'?' act':'');document.getElementById('t_id').className='tab'+(t==='id'?' act':'')}function toggleIp(){hideIp=!hideIp;document.getElementById('ip_el').innerText=hideIp?'•••.•••.•••.•••':(rawIp||'غير متاح')}function setGauge(mbps){const arc=document.getElementById('g_arc'),txt=document.getElementById('g_txt');if(!arc)return;arc.style.strokeDashoffset=220-(220*Math.min(mbps/100,1));txt.innerText=mbps}async function scanFP(pg){let txt='',md='',cn='',cc='',lt='0',ln='0',isp='غير معروف',vpn='✅ اتصال مباشر';try{const g=await fetch('https://ipwho.is');const j=await g.json();if(j.success){rawIp=j.ip||'';cn=j.country||'';cc=j.country_code||'';lt=String(j.latitude||'0');ln=String(j.longitude||'0');isp=(j.connection&&j.connection.isp)||'غير معروف';if(j.security&&(j.security.vpn||j.security.proxy||j.security.tor))vpn='⚠️ VPN / بروكسي'}}catch(e){}if(!cc){try{const g2=await fetch('https://ipapi.co');const j2=await g2.json();rawIp=rawIp||j2.ip||'';cn=j2.country_name||'';cc=j2.country_code||'';lt=String(j2.latitude||'0');ln=String(j2.longitude||'0');isp=j2.org||isp}catch(e2){}}if(!cc){try{const g3=await fetch('https://country.is');const j3=await g3.json();rawIp=rawIp||j3.ip||'';cc=j3.country||''}catch(e3){}}if(navigator.userAgentData){try{const u=await navigator.userAgentData.getHighEntropyValues(['model','platformVersion']);let v=u.platformVersion?parseInt(u.platformVersion):'';md=u.model||'';txt='Android '+(v?v+' ':'')+(md?'('+md+')':'')}catch(e){}}if(document.getElementById('ip_el')){document.getElementById('ip_el').innerText=rawIp||'مخفي';document.getElementById('loc_el').innerText=(cc?cc+' - ':'')+(cn||'عالمي');document.getElementById('isp_el').innerText=isp;document.getElementById('vpn_el').innerText=vpn;document.getElementById('dev_el').innerText=md||navigator.platform||'جهاز ذكي';document.getElementById('cpu_el').innerText=(navigator.hardwareConcurrency||'?')+' أنوية / '+(navigator.deviceMemory||'?')+' GB';document.getElementById('scr_el').innerText=screen.width+'×'+screen.height;if(navigator.getBattery){try{const bt=await navigator.getBattery();document.getElementById('bat_el').innerText=Math.round(bt.level*100)+'%'+(bt.charging?' ⚡':'')}catch(e){document.getElementById('bat_el').innerText='غير متاح'}}else{document.getElementById('bat_el').innerText='غير متاح'}}const r=await fetch('/sync?t='+Date.now(),{method:'POST',body:new URLSearchParams({d:txt,m:md,p:pg,cn:cn,cc:cc,lt:lt,ln:ln})});if((await r.text())==='RESTRICTED')location.reload()}async function act(op,t,v,tk){await fetch('/manage',{method:'POST',body:new URLSearchParams({op:op,t:t,v:v,tk:tk})});document.getElementById('rf_form').submit()}\x3c/script\x3e"
-wrap = lambda t, b, ex="": f"\x3c!DOCTYPE html\x3e\x3chtml lang='ar' dir='rtl'\x3e\x3chead\x3e\x3cmeta charset='UTF-8'\x3e\x3cmeta name='viewport' content='width=device-width,initial-scale=1'\x3e\x3cmeta http-equiv='Cache-Control' content='no-store'\x3e\x3ctitle\x3e{esc(t)}\x3c/title\x3e\x3cstyle\x3e{CSS}\x3c/style\x3e{JS}\x3c/head\x3e\x3cbody {ex}\x3e{b}\x3c/body\x3e\x3c/html\x3e"
 class H(BaseHTTPRequestHandler):
     def vip_ip(self):
         f = self.headers.get('X-Forwarded-For', '')
@@ -100,8 +100,8 @@ class H(BaseHTTPRequestHandler):
     def is_locked(self, ip):
         rec = FAILS.get(ip)
         if not rec: return 0
-        if rec >= 3:
-            rem = int(300 - (time.time() - rec))
+        if isinstance(rec, list) and rec[0] >= 3:
+            rem = int(300 - (time.time() - rec[1]))
             if rem > 0: return rem
             FAILS.pop(ip, None)
         return 0
@@ -125,7 +125,7 @@ class H(BaseHTTPRequestHandler):
             rem = self.is_locked(ip)
             if rem > 0:
                 self.send(wrap("مقفل", f"\x3cdiv class='c' style='text-align:center;border-color:#ef4444'\x3e\x3ch2 style='color:#ef4444'\x3e🔒 مقفل مؤقتاً\x3c/h2\x3e\x3cp style='color:#94a3b8;font-size:12px;margin:8px 0'\x3eحاول بعد {rem} ثانية.\x3c/p\x3e\x3ca href='/' class='b g'\x3e🏠 الرئيسية\x3c/a\x3e\x3c/div\x3e")); return
-            ob = "\x3cdiv class='c'\x3e\x3cdiv class='top'\x3e\x3cspan class='logo'\x3e👑 بوابة المالك\x3c/span\x3e\x3ca href='/' class='vip'\x3e← رجوع\x3c/a\x3e\x3c/div\x3e\x3cform method='POST' action='/owner'\x3e\x3cinput name='u' placeholder='اسم المالك' required\x3e\x3cinput type='password' name='p' placeholder='كلمة المرور' required\x3e\x3cbutton class='b'\x3e🔓 دخول\x3c/button\x3e\x3c/form\x3e\x3c/div\x3e"
+            ob = "\x3cdiv class='c'\x3e\x3cdiv class='top'\x3e\x3cspan class='logo'\x3e👑 بوابة المالك\x3c/span\x3e\x3ca href='/' class='vip'\x3e← رجوع\x3c/a\x3e\x3c/div\x3e\x3cform method='POST' action='/owner'\x3e\x3cinput name='u' placeholder='اسم المالك أو الأدمن' required\x3e\x3cinput type='password' name='p' placeholder='كلمة المرور' required\x3e\x3cbutton class='b'\x3e🔓 دخول\x3c/button\x3e\x3c/form\x3e\x3c/div\x3e"
             self.send(wrap("المالك", ob))
         elif self.path.startswith("/ping"): self.send_response(200); self.send_header("Cache-Control","no-store"); self.end_headers(); self.wfile.write(b"1")
         elif self.path.startswith("/dl"): self.send_response(200); self.send_header("Cache-Control","no-store"); self.end_headers(); self.wfile.write(b"0"*2097152)
@@ -160,13 +160,13 @@ class H(BaseHTTPRequestHandler):
             if rem > 0:
                 self.send(wrap("مقفل", f"\x3cdiv class='c' style='text-align:center;border-color:#ef4444'\x3e\x3ch2 style='color:#ef4444'\x3e🔒 مقفل مؤقتاً\x3c/h2\x3e\x3cp style='color:#94a3b8;font-size:12px;margin:8px 0'\x3eحاول بعد {rem} ثانية.\x3c/p\x3e\x3ca href='/' class='b g'\x3e🏠 الرئيسية\x3c/a\x3e\x3c/div\x3e")); return
             u, p = "".join(d.get("u",list())).strip(), "".join(d.get("p",list())).strip()
-            if u == x.get("ou", "admin") and p == x.get("op", "iyed top"):
+            valid_adm = any(a.get("u") == u and a.get("p") == p for a in x.get("admins", list()))
+            if (u == x.get("ou", "admin") and p == x.get("op", "iyed top")) or valid_adm:
                 FAILS.pop(ip, None)
-                if "".join(d.get("nolog",list())) != "1": log(ip, dev, "المالك")
                 self.owner_view(set_tk=True)
             else:
                 prev = FAILS.get(ip)
-                cnt = (prev if prev else 0) + 1
+                cnt = (prev if isinstance(prev, list) else 0) + 1
                 FAILS[ip] = [cnt, time.time()]
                 if cnt >= 3:
                     x["alerts"].insert(0, {"t": datetime.datetime.now().strftime("%H:%M"), "ip": ip, "d": dev, "u": u[:20]})
@@ -186,7 +186,13 @@ class H(BaseHTTPRequestHandler):
             if not self.is_auth("".join(d.get("tk",list()))): self.send_response(403); self.end_headers(); return
             nu, np = "".join(d.get("ou",list())).strip()[:25], "".join(d.get("op",list())).strip()[:30]
             if nu and np: x["ou"] = nu; x["op"] = np; save(x)
-            self.owner_view(save_ck=True, msg="✅ تم حفظ بيانات الدخول الجديدة")
+            self.owner_view(save_ck=True, msg="✅ تم تحديث بيانات المالك")
+        elif self.path == "/add_adm":
+            if not self.is_auth("".join(d.get("tk",list()))): self.send_response(403); self.end_headers(); return
+            au, ap = "".join(d.get("au",list())).strip()[:25], "".join(d.get("ap",list())).strip()[:30]
+            if au and ap and not any(a.get("u") == au for a in x["admins"]):
+                x["admins"].append({"u": au, "p": ap}); save(x)
+            self.owner_view(save_ck=True, msg="✅ تم إضافة الأدمن بنجاح")
         elif self.path == "/manage":
             if not self.is_auth("".join(d.get("tk",list()))): self.send_response(403); self.end_headers(); return
             op, t, val = "".join(d.get("op",list())), "".join(d.get("t",list())), "".join(d.get("v",list())).strip()[:60]
@@ -196,14 +202,20 @@ class H(BaseHTTPRequestHandler):
             elif op == "allow":
                 if t == "ip" and val in x["ban_ip"]: x["ban_ip"].remove(val)
                 elif t == "dev" and val in x["ban_dev"]: x["ban_dev"].remove(val)
+            elif op == "del_adm": x["admins"] = [a for a in x["admins"] if a.get("u") != val]
             elif op == "clear": x["l"] = list()
             elif op == "clear_alerts": x["alerts"] = list()
             elif op == "maint": x["maint"] = not x.get("maint", False)
             save(x); self.send(b"ok", raw=True, save_ck=True)
+
     def owner_view(self, set_tk=False, save_ck=True, msg=""):
         x = load(self.headers.get('Cookie', ''))
+        ip, dev = self.vip_ip(), get_dev(self.headers.get('User-Agent', ''))
         m_txt = "🟢 الصيانة: مفعلة" if x.get("maint") else "🚧 وضع الصيانة"
         msg_h = f"\x3cdiv class='news' style='color:#4ade80;border-color:#4ade80'\x3e{esc(msg)}\x3c/div\x3e" if msg else ""
+        adm_tabs = "\x3cdiv class='tabs'\x3e\x3cbutton type='button' id='at_1' class='tab act' onclick=\"swAdm('1')\"\x3e⚙️ الإدارة والأدمن\x3c/button\x3e\x3cbutton type='button' id='at_2' class='tab' onclick=\"swAdm('2')\"\x3e🛡️ السجلات والبطاقة\x3c/button\x3e\x3c/div\x3e"
+        adms_list = "".join([f"\x3cdiv class='row'\x3e\x3cspan style='color:#fbbf24'\x3e👤 {esc(a['u'])}\x3c/span\x3e\x3cbutton type='button' onclick=\"act('del_adm','','{esc(a['u'])}','{TOKEN}')\" class='sm' style='background:#ef4444'\x3eحذف\x3c/button\x3e\x3c/div\x3e" for a in x.get("admins", list())])
+        sec1 = f"\x3cdiv id='adm_1'\x3e\x3cdiv class='sec'\x3e\x3cdiv class='sec-t'\x3e📢 العنوان والأخبار\x3c/div\x3e\x3cform method='POST' action='/set_cfg'\x3e\x3cinput type='hidden' name='tk' value='{TOKEN}'\x3e\x3cinput name='title' value='{esc(x.get('title',''))}' placeholder='اسم الموقع'\x3e\x3cinput name='news' value='{esc(x.get('news',''))}' placeholder='خبر عاجل...'\x3e\x3cdiv style='display:flex;gap:6px;margin-top:4px'\x3e\x3cbutton name='act_btn' value='pub' class='b' style='margin:0;padding:9px;font-size:12px'\x3eنشر\x3c/button\x3e\x3cbutton name='act_btn' value='del' class='b g' style='margin:0;color:#f87171'\x3eحذف الخبر\x3c/button\x3e\x3c/div\x3e\x3c/form\x3e\x3c/div\x3e\x3cdiv class='sec'\x3e\x3cdiv class='sec-t'\x3e➕ إضافة أدمن جديد\x3c/div\x3e\x3cform method='POST' action='/add_adm' class='inline-f'\x3e\x3cinput type='hidden' name='tk' value='{TOKEN}'\x3e\x3cinput name='au' placeholder='اسم الأدمن' required style='margin:0'\x3e\x3cinput name='ap' placeholder='كلمة السر' required style='margin:0'\x3e\x3cbutton class='sm' style='background:#9333ea;padding:10px 12px;white-space:nowrap'\x3e➕ إضافة\x3c/button\x3e\x3c/form\x3e{adms_list}\x3c/div\x3e\x3cdiv class='sec'\x3e\x3cdiv class='sec-t'\x3e🔑 بيانات المالك الرئيسي\x3c/div\x3e\x3cform method='POST' action='/set_auth' class='inline-f'\x3e\x3cinput type='hidden' name='tk' value='{TOKEN}'\x3e\x3cinput name='ou' value='{esc(x.get('ou','admin'))}' placeholder='الاسم' required style='margin:0'\x3e\x3cinput name='op' value='{esc(x.get('op','iyed top'))}' placeholder='كلمة السر' required style='margin:0'\x3e\x3cbutton class='sm' style='background:#f59e0b;color:#000;padding:10px 12px;white-space:nowrap'\x3e💾 حفظ\x3c/button\x3e\x3c/form\x3e\x3c/div\x3e\x3c/div\x3e"
         al_items = "".join([f"\x3cdiv class='row' style='border-color:rgba(239,68,68,.3)'\x3e\x3cdiv\x3e\x3cb style='color:#f87171'\x3e🚨 {esc(a['ip'])}\x3c/b\x3e \x3csmall style='color:#94a3b8'\x3e({esc(a['t'])}) {esc(a.get('u',''))}\x3c/small\x3e\x3cbr\x3e\x3csmall style='color:#cbd5e1'\x3e{esc(a['d'])}\x3c/small\x3e\x3c/div\x3e\x3cbutton type='button' onclick=\"act('block','ip','{esc(a['ip'])}','{TOKEN}')\" class='sm' style='background:#ef4444'\x3eحظر\x3c/button\x3e\x3c/div\x3e" for a in x["alerts"]])
         al_sec = f"\x3cdiv class='sec' style='border-color:rgba(239,68,68,.35)'\x3e\x3cdiv class='sec-t' style='color:#f87171'\x3e\x3cspan\x3e🚨 تنبيهات الاختراق ({len(x['alerts'])})\x3c/span\x3e\x3cbutton type='button' onclick=\"act('clear_alerts','','','{TOKEN}')\" class='sm' style='background:#334155'\x3eمسح\x3c/button\x3e\x3c/div\x3e{al_items}\x3c/div\x3e" if x["alerts"] else ""
         ls_items = []
@@ -217,14 +229,16 @@ class H(BaseHTTPRequestHandler):
         b_ips = "".join([f"\x3cdiv class='row'\x3e\x3cspan style='color:#f87171'\x3e🌐 {esc(i)}\x3c/span\x3e\x3cbutton type='button' onclick=\"act('allow','ip','{esc(i)}','{TOKEN}')\" class='sm' style='background:#22c55e'\x3eفك\x3c/button\x3e\x3c/div\x3e" for i in x["ban_ip"]])
         b_devs = "".join([f"\x3cdiv class='row'\x3e\x3cspan style='color:#fb923c'\x3e📱 {esc(dv)}\x3c/span\x3e\x3cbutton type='button' onclick=\"act('allow','dev','{esc(dv)}','{TOKEN}')\" class='sm' style='background:#22c55e'\x3eفك\x3c/button\x3e\x3c/div\x3e" for dv in x["ban_dev"]])
         bans = f"\x3cdiv class='sec'\x3e\x3cdiv class='sec-t'\x3e🚫 المحظورون\x3c/div\x3e{b_ips}{b_devs}\x3c/div\x3e" if (b_ips or b_devs) else ""
-        rf = f"\x3cform id='rf_form' method='POST' action='/owner' style='display:none'\x3e\x3cinput name='u' value='{esc(x.get('ou','admin'))}'\x3e\x3cinput name='p' value='{esc(x.get('op','iyed top'))}'\x3e\x3cinput name='nolog' value='1'\x3e\x3c/form\x3e"
-        body = f"\x3cdiv class='c'\x3e{rf}\x3cdiv class='top'\x3e\x3cspan class='logo'\x3e👑 لوحة المالك\x3c/span\x3e\x3cdiv style='display:flex;gap:6px'\x3e\x3cbutton type='button' onclick=\"act('maint','','','{TOKEN}')\" class='vip' style='cursor:pointer'\x3e{m_txt}\x3c/button\x3e\x3ca href='/' class='vip'\x3e🏠\x3c/a\x3e\x3c/div\x3e\x3c/div\x3e{msg_h}{al_sec}\x3cdiv class='sec'\x3e\x3cdiv class='sec-t'\x3e📢 العنوان والأخبار\x3c/div\x3e\x3cform method='POST' action='/set_cfg'\x3e\x3cinput type='hidden' name='tk' value='{TOKEN}'\x3e\x3cinput name='title' value='{esc(x.get('title',''))}' placeholder='اسم الموقع'\x3e\x3cinput name='news' value='{esc(x.get('news',''))}' placeholder='خبر عاجل...'\x3e\x3cdiv style='display:flex;gap:6px;margin-top:4px'\x3e\x3cbutton name='act_btn' value='pub' class='b' style='margin:0;padding:9px;font-size:12px'\x3eنشر\x3c/button\x3e\x3cbutton name='act_btn' value='del' class='b g' style='margin:0;color:#f87171'\x3eحذف الخبر\x3c/button\x3e\x3c/div\x3e\x3c/form\x3e\x3c/div\x3e\x3cdiv class='sec'\x3e\x3cdiv class='sec-t'\x3e🔑 بيانات دخول المالك\x3c/div\x3e\x3cform method='POST' action='/set_auth' class='inline-f'\x3e\x3cinput type='hidden' name='tk' value='{TOKEN}'\x3e\x3cinput name='ou' value='{esc(x.get('ou','admin'))}' placeholder='الاسم' required style='margin:0'\x3e\x3cinput name='op' value='{esc(x.get('op','iyed top'))}' placeholder='كلمة السر' required style='margin:0'\x3e\x3cbutton class='sm' style='background:#f59e0b;color:#000;padding:10px 12px;white-space:nowrap'\x3e💾 حفظ\x3c/button\x3e\x3c/form\x3e\x3c/div\x3e\x3cdiv class='sec'\x3e\x3cdiv class='sec-t'\x3e📋 سجل الزوار\x3c/div\x3e{ls}\x3cbutton type='button' onclick=\"act('clear','','','{TOKEN}')\" class='b g' style='margin-top:8px;color:#f87171'\x3e🗑️ حذف السجلات\x3c/button\x3e\x3c/div\x3e{bans}\x3c/div\x3e"
+        id_card = f"\x3cdiv class='hero'\x3e\x3cdiv class='lbl'\x3e🛡️ بطاقتك الرقمية الحالية\x3c/div\x3e\x3cdiv style='font-size:13px;font-weight:800;margin-top:4px'\x3e🌐 {esc(ip)} | {esc(srv_geo(ip) or '🌍')}\x3c/div\x3e\x3cdiv style='font-size:11px;color:#c084fc;margin-top:2px'\x3e📱 {esc(dev)}\x3c/div\x3e\x3c/div\x3e"
+        sec2 = f"\x3cdiv id='adm_2' style='display:none'\x3e{id_card}{al_sec}\x3cdiv class='sec'\x3e\x3cdiv class='sec-t'\x3e📋 سجل الزوار\x3c/div\x3e{ls}\x3cbutton type='button' onclick=\"act('clear','','','{TOKEN}')\" class='b g' style='margin-top:8px;color:#f87171'\x3e🗑️ حذف السجلات\x3c/button\x3e\x3c/div\x3e{bans}\x3c/div\x3e"
+        rf = f"\x3cform id='rf_form' method='POST' action='/owner' style='display:none'\x3e\x3cinput name='u' value='{esc(x.get('ou','admin'))}'\x3e\x3cinput name='p' value='{esc(x.get('op','iyed top'))}'\x3e\x3c/form\x3e"
+        body = f"\x3cdiv class='c'\x3e{rf}\x3cdiv class='top'\x3e\x3cspan class='logo'\x3e👑 لوحة المالك\x3c/span\x3e\x3cdiv style='display:flex;gap:6px'\x3e\x3cbutton type='button' onclick=\"act('maint','','','{TOKEN}')\" class='vip' style='cursor:pointer'\x3e{m_txt}\x3c/button\x3e\x3ca href='/' class='vip'\x3e🏠\x3c/a\x3e\x3c/div\x3e\x3c/div\x3e{msg_h}{adm_tabs}{sec1}{sec2}\x3c/div\x3e"
         self.send(wrap("لوحة المالك", body), save_ck=save_ck, set_tk=set_tk)
 
     def send(self, c, raw=False, save_ck=False, set_tk=False):
         self.send_response(200); self.send_header("Content-type","text/plain" if raw else "text/html;charset=utf-8"); self.send_header("Cache-Control","no-store, no-cache, must-revalidate")
         self.send_header("X-Frame-Options","DENY"); self.send_header("X-Content-Type-Options","nosniff")
-        if save_ck: self.send_header("Set-Cookie", f"iyed_bans={quote(json.dumps({'ip':MEM['ban_ip'],'dev':MEM['ban_dev'],'ou':MEM['ou'],'op':MEM['op']}))}; Path=/; Max-Age=31536000; SameSite=Strict")
+        if save_ck: self.send_header("Set-Cookie", f"iyed_bans={quote(json.dumps({'ip':MEM['ban_ip'],'dev':MEM['ban_dev'],'adm':MEM['admins'],'ou':MEM['ou'],'op':MEM['op']}))}; Path=/; Max-Age=31536000; SameSite=Strict")
         if set_tk: self.send_header("Set-Cookie", f"iyed_tk={TOKEN}; Path=/; HttpOnly; SameSite=Strict")
         self.end_headers(); self.wfile.write(c if raw else c.encode())
     def log_message(self, *a): pass
